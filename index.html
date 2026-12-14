@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Banc2Touche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070A20">
-<meta name="b2t-version" content="2026-12-14-8">
+<meta name="b2t-version" content="2026-12-14-9">
 <meta name="description" content="Outils de banc pour coacher les matchs du Massy Essonne Handball">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-8">
-<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-8">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-9">
+<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-9">
 <title>Banc2Touche</title>
 <style>
-/* Appli installée (version 2026-12-14-8) : mêmes bases que le site, polices embarquées pour le hors-ligne */
+/* Appli installée (version 2026-12-14-9) : mêmes bases que le site, polices embarquées pour le hors-ligne */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#070A20}
 body{margin:0;font:14px system-ui,-apple-system,sans-serif}
@@ -200,6 +200,13 @@ textarea.in{min-height:110px;resize:vertical;line-height:1.45}
 .gside{font:700 .085px var(--body);fill:var(--muted);letter-spacing:.003px}
 .ins li strong{color:var(--ink)}
 .rep-sec{display:flex;flex-direction:column;gap:12px}
+.sq-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sq-pick .btn{min-height:64px;font-size:17px}
+.fdm-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rdf,.chk{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font:700 11px/1.5 var(--body);vertical-align:1px}
+.rdf.sup{background:color-mix(in srgb,var(--good) 25%,transparent);color:var(--good)}
+.rdf.inf{background:color-mix(in srgb,var(--bad) 25%,transparent);color:var(--bad)}
+.chk{background:var(--gold);color:var(--gold-ink)}
+.fdm-sum li{font-size:15px}
 .trends h3{margin:10px 0 2px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .trends h3:first-of-type{margin-top:0}
 .rep-sec>h2.sect{margin:6px 0 0}
@@ -1009,7 +1016,7 @@ const POSTNAME=Object.fromEntries(POSTS);
 const RES=[['goal','But'],['saved','Arrêté'],['miss','Hors cadre'],['post','Poteau'],['blocked','Contré']];
 const RESL=Object.fromEntries(RES);
 const RTXT={goal:'But',saved:'Tir arrêté',miss:'Tir hors cadre',post:'Poteau',blocked:'Tir contré'};
-const TYPEL={shot:'Tir',loss:'Perte de balle',rec:'Récupération',ast:'Passe décisive',excl:'2 minutes',warn:'Avertissement',tto:'Temps mort',com:'Commotion'};
+const TYPEL={shot:'Tir',loss:'Perte de balle',rec:'Récupération',ast:'Passe décisive',excl:'2 minutes',warn:'Avertissement',tto:'Temps mort',com:'Commotion',dis:'Disqualification'};
 const numList=a=>[...new Set(a.map(x=>String(x||'').replace(/\D/g,'').slice(0,2)).filter(Boolean))].sort((x,y)=>x-y);
 const PH=[['placed','Placée','Attaque placée'],['ca','Contre-attaque','Contre-attaque (1re vague)'],['second','Montée de balle','Montée de balle (2e vague)'],['quick','Engagement rapide','Engagement rapide'],['seven','7 m','Jet de 7m'],['empty','Cage vide','Cage vide']];
 const PHS=Object.fromEntries(PH.map(p=>[p[0],p[1]])), PHL=Object.fromEntries(PH.map(p=>[p[0],p[2]]));
@@ -1148,7 +1155,7 @@ const hasLoc=e=>!!(cz(e)||(e.zone&&e.zone!=='7M')||e.x!=null);
 function gkEv(L){const st=L.filter(e=>!isGkEv(e)&&e.type==='shot'),gk=L.filter(isGkEv),out=gk.concat(st.filter(e=>hasLoc(e)||e.av));['us','opp'].forEach(t=>{if(!gk.some(e=>e.team===t))out.push(...st.filter(e=>e.team===t&&!hasLoc(e)&&!e.av))});return out.sort((a,b)=>a.ts-b.ts)}
 function scoreOf(m){let us=0,op=0;for(const e of stEv(m.events)){if(e.type==='shot'&&e.res==='goal'){if(e.team==='us')us++;else op++}}return{us,op}}
 function upsertIdx(m){
-  const sc=scoreOf(m);const row={id:m.id,opponent:m.opponent,date:m.date,updatedAt:m.updatedAt,us:sc.us,op:sc.op,n:m.events.length};
+  const sc=scoreOf(m);const row={id:m.id,opponent:m.opponent,date:m.date,updatedAt:m.updatedAt,us:sc.us,op:sc.op,n:m.events.length,sq:squadOf(m)};
   const i=IDX.findIndex(x=>x.id===m.id);if(i<0)IDX.push(row);else IDX[i]=row;LS.set('hb.idx',IDX);
 }
 function storeLocal(m){MC[m.id]=m;LS.set('hb.m.'+m.id,m)}
@@ -1313,10 +1320,11 @@ function insights(m,L,lab){
 /* ---------- Export relevé ---------- */
 const CSVH=["N°","Temps vidéo (mm:ss)","Mi-temps","Chrono match (mm:ss)","Équipe","Événement","Joueur (n°)","Résultat","Zone terrain","Zone cage","Phase de jeu","Type de tir","Type (perte / récup / faute)","Rapport de force","Système défensif adverse","Gardien (n°) — tirs adverses","Commentaire"];
 function csvRows(m){
-  return m.events.slice().sort((a,b)=>a.ts-b.ts).map((e,i)=>{
+  const W=exclWins(m);
+  return m.events.slice().sort(avOrder).map((e,i)=>{
     const num=e.team==='us'?(pById(e.p)?pById(e.p).num:''):(e.p||'');
     const gk=e.gk&&pById(e.gk)?pById(e.gk).num:'';
-    return [i+1,'',e.half,'',e.team==='us'?'Nous':'Adversaire',TYPEL[e.type],num,e.type==='shot'?RESL[e.res]:'',ZL[e.zone]||e.zone||'',cz(e)?GZL[cz(e)]:'',e.type==='shot'?PHL[e.phase]||'':'',e.phase==='seven'?'7m':'','','',e.team==='us'?(e.def||''):'',gk,isGkEv(e)?'onglet Gardiens':''];
+    return [i+1,'',e.half,e.clock||'',e.team==='us'?'Nous':'Adversaire',TYPEL[e.type],num,e.type==='shot'?RESL[e.res]:'',ZL[e.zone]||e.zone||'',cz(e)?GZL[cz(e)]:'',e.type==='shot'?PHL[e.phase]||'':'',e.phase==='seven'?'7m':'','',rdfTxt(effAt(W,e)),e.team==='us'?(e.def||''):'',gk,isGkEv(e)?'onglet Gardiens':''];
   });
 }
 function buildCSV(m){const q=v=>{v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return [CSVH,...csvRows(m)].map(r=>r.map(q).join(';')).join('\r\n')}
@@ -1388,10 +1396,10 @@ function addNote(){
   u.noteDraft='';u.noteMin='';touch();renderView();toast('Note ajoutée');
 }
 function resetSel(){Object.assign(S.ui,{edit:null,vdef:null,clock:'',oppNum:'',by:null,gkP:null,avPer:0});Object.assign(S.ui,{act:null,esp:null,p:null,zone:null,xy:null,cage:null,phase:'placed',pick:null,gkSel:'',confirmDel:null})}
-function startNew(){
-  S.m=newMatch([]);S.mode='match';
+function startNew(sq){
+  S.m=newMatch([]);S.mode='match';if(SQUADS[sq])S.m.squad=sq;
   LS.set('hb.cur',S.m.id);resetSel();S.ui.half=1;S.ui.gk='';touch();S.view='match';S.lastV.avant='match';saveUI();renderAll();$('#main').scrollTop=0;
-  toast('Nouveau match créé');
+  toast('Nouveau match créé'+(SQUADS[sq]?' · '+SQUADS[sq]:''));
 }
 function openMatch(id){
   const m=getMatch(id);if(!m){toast('Ce match n’est pas disponible sur cet appareil.');return}
@@ -1505,7 +1513,7 @@ function renderHeader(){
   const h=$('#head');
   if(S.mode==='team'){h.hidden=true;h.innerHTML='';return}
   h.hidden=false;
-  const m=S.m,ph=phaseOf(S.view),sub=[fmtDate(m.date),SIDES[m.side]||'',m.competition].filter(Boolean).map(esc).join(' · ');
+  const m=S.m,ph=phaseOf(S.view),sub=[SQUADS[squadOf(m)],fmtDate(m.date),SIDES[m.side]||'',m.competition].filter(Boolean).map(esc).join(' · ');
   h.innerHTML=`<div class="phases" role="group" aria-label="Phase du match">${PHASES.map(([k,l],i)=>`<button data-act="stage" data-v="${k}" aria-pressed="${ph===k}"><small>${i+1}</small>${l}</button>`).join('')}</div>
   <div class="mp"><b>${m.opponent?'vs '+esc(m.opponent):'Match sans adversaire'}</b><span>${sub}</span></div>
   ${ph==='pendant'?`<div class="seg" role="group" aria-label="Mi-temps en cours">${[1,2].map(h=>`<button data-act="half" data-v="${h}" aria-pressed="${S.ui.half===h}" aria-label="${HALFL[h]}">${h===1?'1re MT':'2e MT'}</button>`).join('')}</div>`:''}`;
@@ -1526,6 +1534,7 @@ function vMatch(){
   return `${banner()}<div class="pane-head"><div><h1>Feuille de match</h1><p class="hint">Les infos du match. Les joueurs se choisissent dans l’onglet Compo.</p></div><button class="btn" data-act="newMatch">Nouveau match</button></div>
   <div class="grid2">
     <div class="card"><h2>Match</h2>
+      <div class="f">Notre équipe<div class="seg">${Object.entries(SQUADS).map(([k,l])=>`<button data-act="squad" data-v="${k}" aria-pressed="${squadOf(m)===k}">${l}</button>`).join('')}</div></div>
       <label class="f">Adversaire<input id="f-opp" class="in" data-bind="opponent" value="${esc(m.opponent)}" placeholder="Nom de l’équipe adverse" autocomplete="off"></label>
       <div class="row2"><label class="f">Date<input id="f-date" type="date" class="in" data-bind="date" value="${esc(m.date)}"></label><label class="f">Salle<input id="f-venue" class="in" data-bind="venue" value="${esc(m.venue)}" placeholder="Gymnase" autocomplete="off"></label></div>
       <label class="f">Compétition ou catégorie<input id="f-comp" class="in" data-bind="competition" value="${esc(m.competition)}" placeholder="Ex. U17 régional, journée 6" autocomplete="off"></label>
@@ -1632,6 +1641,7 @@ function avSave(){
     Object.assign(e,{res:a,zone:seven?'7M':u.zone,x:seven?10:(u.xy?u.xy.x:null),y:seven?7:(u.xy?u.xy.y:null),cage:a==='goal'||a==='saved'?(u.cage||null):null,phase:u.phase||null,esp:seven?null:(u.esp||null)});
     if(team==='opp')e.gk=u.gk&&pById(u.gk)?u.gk:null;
     // match relevé seulement dans l’onglet Gardiens : le nouveau tir rejoint le même registre pour que le score reste juste
+    if(old)delete e.chk;
     if(!old&&!m.events.some(x=>x.team===team&&x.type==='shot'&&!isGkEv(x))&&m.events.some(x=>x.team===team&&isGkEv(x)))e.src='gk';
   }else delete e.src;
   const def=u.vdef!=null?u.vdef:u.oppDef;if(team==='us'&&def)e.def=def;
@@ -1668,7 +1678,8 @@ function vVideo(){
   const actBtn=([k,l])=>`<button class="act ${k}" data-act="pickAct" data-v="${k}" aria-pressed="${a===k}">${l}</button>`;
   const extra=a&&!avLoc(a)&&a!=='loss'&&!AV_ACTS.some(x=>x[0]===a)?AV_ACTS.concat([[a,TYPEL[a]||a]]):AV_ACTS; // action importée (avertissement…) : reste modifiable
   const recap=[a?(RTXT[a]||TYPEL[a]):null,us?(u.p&&pById(u.p)?pLab(u.p):null):(u.oppNum?'Adv. n°'+u.oppNum:null),def&&u.by&&pById(u.by)?(loss?'récupéré par ':'contré par ')+pLab(u.by):null,!us&&shot&&u.gk&&pById(u.gk)?'face à '+pLab(u.gk):null,shot&&seven?'Jet de 7 m':(shot&&u.zone?ZL[u.zone]:null),(a==='goal'||a==='saved')&&u.cage?GZL[u.cage].toLowerCase():null,shot&&u.esp&&!seven?'espace '+u.esp:null,(a==='goal'||a==='saved')&&!seven&&u.xy?POTL[poteau({x:u.xy.x,zone:u.zone,phase:u.phase,cage:u.cage})]:null].filter(Boolean);
-  const per=u.avPer||0,list=evs(m,per).slice().sort(avOrder);
+  const per=u.avPer||0,list=evs(m,per).slice().sort(avOrder),W=exclWins(m),ur=unevenRows(m);
+  const badge=e=>{const f=effAt(W,e),r=f&&f.us!==f.opp?(f.us>f.opp?'sup':'inf'):'';return (r?`<b class="rdf ${r}">${rdfTxt(f)}</b>`:'')+(e.chk?'<b class="chk">à vérifier</b>':'')};
   const sel=u.vdef!=null?u.vdef:u.oppDef;
   return `${banner()}<div class="av ${us?'':'is-opp'} lv">
   <section class="card av-top">
@@ -1677,6 +1688,7 @@ function vVideo(){
     <div class="score" aria-label="Score relevé"><span class="lab">Score</span><b class="us">${sc.us}</b><b class="muted">–</b><b class="op">${sc.op}</b></div>
     <button class="chip swap" data-act="autoPoss" aria-pressed="${u.autoPoss}" title="Le ballon change d’équipe après un but, un tir hors cadre ou une perte de balle">Possession auto</button>
     <label class="f lv-def" for="av-def">Défense adverse<select id="av-def" class="in" data-ui="${u.edit?'vdef':'oppDef'}">${(u.edit?[['','Non notée']]:[]).concat(DEFS.map(d=>[d,d])).map(([v,l])=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+    <div class="fdm-ctl">${m.fdm?`<span class="pill">Feuille ${esc(m.fdm.code)} importée</span>`:''}<label class="btn ${m.fdm?'':'primary'}" for="fdm-file" title="À la fin de l’analyse : corrige d’après la feuille, ajoute les exclusions et le temps de chaque action">${m.fdm?'Réimporter la feuille':'Importer la feuille de match'}</label><input id="fdm-file" type="file" accept="application/pdf,.pdf" hidden></div>
   </section>
   <section class="card av-who lv-act"><h2><span class="step">1</span>Action</h2>
     <div class="acts">${ACTS.map(actBtn).join('')}</div>
@@ -1700,8 +1712,9 @@ function vVideo(){
       <div class="row"><button class="btn primary rec" data-act="avSave" ${a?'':'disabled'}>${u.edit?'Mettre à jour':'Enregistrer'}</button>${u.edit||recap.length?`<button class="btn ghost" data-act="avCancel">${u.edit?'Annuler la modification':'Effacer'}</button>`:''}</div>
     </section>
     <section class="card lv-feed"><div class="card-head"><h2>Actions<span class="count">${list.length}</span></h2>${perChips('avPer',per,true)}</div>
-      <ul class="feed" id="av-list">${list.map(e=>`<li class="${u.edit===e.id?'on':''}"><i class="dot ${e.team}"></i><small>${e.half===1?'1re':'2e'}${e.clock?' '+esc(e.clock):''}</small><span>${esc(evText(e))}${isGkEv(e)?' <em>(Gardiens)</em>':''}</span><button class="btn ghost sm" data-act="avEdit" data-id="${e.id}">Modifier</button><button class="icon-btn" data-act="delEv" data-id="${e.id}" aria-label="Supprimer">×</button></li>`).join('')||'<li><span class="muted">Aucune action relevée.</span></li>'}</ul>
+      <ul class="feed" id="av-list">${list.map(e=>`<li class="${u.edit===e.id?'on':''}"><i class="dot ${e.team}"></i><small>${e.half===1?'1re':'2e'}${e.clock?' '+(e.clockEst?'≈':'')+esc(e.clock):''}</small><span>${esc(evText(e))}${isGkEv(e)?' <em>(Gardiens)</em>':''}${badge(e)}</span><button class="btn ghost sm" data-act="avEdit" data-id="${e.id}">Modifier</button><button class="icon-btn" data-act="delEv" data-id="${e.id}" aria-label="Supprimer">×</button></li>`).join('')||'<li><span class="muted">Aucune action relevée.</span></li>'}</ul>
     </section>
+    ${ur.length?`<section class="card"><div class="card-head"><h2>Effectifs inégaux<span class="count">${ur.length}</span></h2><span class="hint">2 minutes de la feuille</span></div><ul class="feed">${ur.map(r=>`<li><i class="dot ${r.t}"></i><small>${r.e.half===1?'1re':'2e'} ${fmtClock(r.a)} → ${fmtClock(r.b)}</small><span>${r.t==='us'?'Infériorité':'Supériorité'} · ${esc(evText(r.e))}</span></li>`).join('')}</ul></section>`:''}
   </div>
   </div>`;
 }
@@ -2023,6 +2036,245 @@ function timeline(m,half){
   m.events.filter(e=>e.clock).sort(avOrder).forEach(e=>{if(e.type==='shot'&&e.res==='goal'){if(e.team==='us')us++;else op++}if(!half||e.half===half)rows.push([esc(e.clock),`<strong>${us}–${op}</strong>`,esc(evText(e,pFirst))])});
   return rows.length?`<div class="card"><div class="card-head"><h2>Déroulé du match<span class="count">${rows.length}</span></h2><button class="btn sm" data-act="go" data-v="video">Modifier les actions</button></div>${tbl(['Temps','Score','Action'],rows,[0,2])}</div>`:'';
 }
+/* ---------- Feuille de match FFHB (PDF) : lecture, puis recalage de l’analyse vidéo ---------- */
+const FDM_ACT=/^(But 7m|But|Tir 7m|Tir|Arrêt|2MN|Avertissement|Temps mort|Commotion|Disqualification\S*)\s*(.*)$/;
+const fdmClean=n=>String(n||'').replace(/\s*\(Né\.e.*?\)/,'').trim();
+const fdmNrm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function fdmLines(items,tol){
+  const out=[];items.slice().sort((a,b)=>a.top-b.top||a.x0-b.x0).forEach(w=>{const l=out[out.length-1];if(l&&Math.abs(l.top-w.top)<=tol)l.ws.push(w);else out.push({top:w.top,ws:[w]})});
+  return out.map(l=>{const m=[];l.ws.sort((a,b)=>a.x0-b.x0).forEach(w=>{const p=m[m.length-1];if(p&&Math.abs(w.x0-p.x1)<1)Object.assign(p,{s:p.s+w.s,x1:w.x1});else m.push(Object.assign({},w))});return m});
+}
+const fdmText=l=>l.map(w=>w.s).join(' ').replace(/\s+/g,' ').trim();
+// pages : [{w, items:[{s, x0, x1, top}]}] (texte de chaque page, coordonnées depuis le haut)
+function fdmParse(pages){
+  const d={players:[],officials:[],events:[]},L=fdmLines(pages[0].items,3),T=L.map(fdmText),text=T.join('\n');
+  const g=(re,i)=>{const r=text.match(re);return r?r[i||1].trim():''};
+  d.code=g(/Code Renc\s+(\w+)/);d.org=g(/Organisateur\s+(.+?)(?:\s+Code Renc|$)/m);
+  {const i=T.findIndex(t=>/^Compétition /.test(t));if(i>=0)d.comp=[T[i].replace(/^Compétition\s+/,'').replace(/\s+Groupe.*$/,''),T[i+1]&&!/ \/ /.test(T[i+1])?T[i+1]:''].filter(Boolean).join(' · ')}
+  const sl=T.map(t=>t.match(/^(.+?) \/ (.+?)\s+(\d+)\s+(\d+)$/)).find(Boolean);
+  if(!sl||!d.code)throw new Error('Ce PDF ne ressemble pas à une feuille de match de la FFHB.');
+  Object.assign(d,{home:sl[1].trim(),away:sl[2].trim(),sh:+sl[3],sa:+sl[4]});
+  const dt=text.match(/(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/);if(dt){d.date=`${dt[3]}-${dt[2]}-${dt[1]}`;d.time=dt[4]+':'+dt[5]}
+  d.jour=g(/Journée\s+(J\d+)/);d.salle=g(/Salle\s+(.+)/);
+  const KEYS=['Buts','7m','Tirs','Arrets','Av.',"2'",'Dis'];
+  let team=-1,cols={},numx=0,licx=0;
+  L.forEach((l,i)=>{const t=T[i];
+    if(/Licence/.test(t)&&/Buts/.test(t)){team++;cols={};l.forEach(w=>{const c=(w.x0+w.x1)/2;if(KEYS.includes(w.s))cols[w.s]=c;if(w.s==='N°')numx=c;if(w.s==='Licence')licx=w.x0});return}
+    if(team<0)return;
+    const off=t.match(/Officiel Resp\. \w (.+?) \d{13}/);if(off){d.officials.push([team,fdmClean(off[1])]);return}
+    const lic=l.find(w=>/^\d{13}$/.test(w.s)&&Math.abs(w.x0-licx)<40),num=l.find(w=>/^\d{1,2}$/.test(w.s)&&Math.abs((w.x0+w.x1)/2-numx)<12);
+    if(!lic||!num)return;
+    const st={};Object.keys(cols).forEach(k=>st[k]=0);
+    l.forEach(w=>{if(w.x0>lic.x1&&(/^\d+$/.test(w.s)||w.s==='X')){const c=(w.x0+w.x1)/2,k=Object.keys(cols).sort((a,b)=>Math.abs(cols[a]-c)-Math.abs(cols[b]-c))[0];if(k&&Math.abs(cols[k]-c)<9)st[k]=w.s==='X'?1:+w.s}});
+    d.players.push({team,num:num.s,name:fdmClean(l.filter(w=>w.x0>num.x1&&w.x1<lic.x0).map(w=>w.s).join(' ')),lic:lic.s,st});
+  });
+  let half=0;
+  pages.slice(1).forEach(pg=>[false,true].forEach(side=>fdmLines(pg.items.filter(w=>(w.x0>=pg.w/2-5)===side),3).forEach(l=>{
+    const t=fdmText(l),h=t.match(/PERIODE (\d)/);if(h){half=+h[1];return}
+    const e=t.match(/^(\d\d):(\d\d) (\d+) - (\d+) (.+)$/);if(!e)return;
+    const a=e[5].match(FDM_ACT);if(a)d.events.push({half:half||1,clock:e[1]+':'+e[2],sc:[+e[3],+e[4]],a:a[1],who:fdmClean(a[2])});
+  })));
+  if(!d.players.length)throw new Error('Aucun joueur trouvé sur la feuille.');
+  return d;
+}
+// Actions de la feuille, au format de l’appli. ti : 0 si nous recevons, 1 sinon ; pidOf : joueur de la feuille -> identifiant chez nous
+function fdmEvents(d,ti,pidOf){
+  const home=ti===0,ours=d.players.filter(p=>p.team===ti),by=new Map(ours.map(p=>[p.name,p])),opp=new Map(d.players.filter(p=>p.team!==ti).map(p=>[p.name,p]));
+  const keepers=ours.filter(p=>p.st.Arrets>0),KIND={'2MN':'excl','Avertissement':'warn','Commotion':'com','Temps mort':'tto'},E=d.events,out=[];
+  E.forEach((e,i)=>{
+    const a=e.a;if(a==='Arrêt')return;
+    const b={fid:d.code+'_'+i,half:e.half,clock:e.clock};
+    if(a==='Temps mort'){out.push(Object.assign(b,{team:(e.who==='Recevant')===home?'us':'opp',type:'tto',p:null}));return}
+    const kind=KIND[a]||(/^Disqualification/.test(a)?'dis':null),mine=by.has(e.who);
+    if(!mine&&!opp.has(e.who)){const o=d.officials.find(x=>x[1]===e.who);if(o&&kind)out.push(Object.assign(b,{team:o[0]===ti?'us':'opp',type:kind,p:null,off:true}));return}
+    const p=mine?by.get(e.who):opp.get(e.who),o=Object.assign(b,{team:mine?'us':'opp',p:mine?pidOf(p):p.num});
+    if(kind){out.push(Object.assign(o,{type:kind}));return}
+    if(!/^(But|Tir)/.test(a))return;
+    let res=/^But/.test(a)?'goal':'miss',sv=null;
+    if(res==='miss'&&E[i+1]&&E[i+1].a==='Arrêt'){res='saved';sv=by.get(E[i+1].who)}
+    Object.assign(o,{type:'shot',res,zone:null,x:null,y:null,cage:null,phase:null,esp:null});
+    if(/7m/.test(a))Object.assign(o,{zone:'7M',x:10,y:7,phase:'seven'});
+    if(!mine)o.gk=sv?pidOf(sv):keepers.length===1?pidOf(keepers[0]):null;
+    out.push(o);
+  });
+  // gardien en jeu sur les buts encaissés : celui de l’arrêt le plus proche (avant, sinon après)
+  const sv=out.filter(e=>e.team==='opp'&&e.res==='saved'&&e.gk);
+  out.forEach((e,i)=>{if(e.team!=='opp'||e.type!=='shot'||e.gk)return;let k=null;for(let j=i;j>=0&&!k;j--)if(out[j].team==='opp'&&out[j].res==='saved'&&out[j].gk)k=out[j].gk;if(!k&&sv.length)k=(sv.find(x=>out.indexOf(x)>i)||sv[sv.length-1]).gk;e.gk=k});
+  return out;
+}
+// Recalage : les tirs relevés à la vidéo sont appariés, dans l’ordre, avec ceux de la feuille (qui fait foi pour le résultat,
+// le tireur, le 7 m et le temps). Sanctions et temps morts viennent de la feuille. Les autres actions reçoivent un temps estimé.
+const FDM_SANC=['excl','warn','tto','com','dis'];
+const is7=e=>e.phase==='seven'||e.zone==='7M';
+function fdmSim(a,b){
+  let s=(a.res==='goal')===(b.res==='goal')?3:-2;
+  if(a.p&&b.p)s+=a.p===b.p?2:-1;
+  s+=is7(a)===is7(b)?1:-2;
+  if(a.half&&b.half&&a.half!==b.half)s-=3;
+  const ca=a.clockEst?null:clockMin(a),cb=clockMin(b);if(ca!=null&&cb!=null){const d=Math.abs(ca-cb);s+=d<.05?4:d<1?1:d>3?-6:-1}
+  return s;
+}
+function fdmAlign(A,B){
+  const n=A.length,m=B.length,D=Array.from({length:n+1},()=>new Float64Array(m+1)),S=Array.from({length:n+1},()=>new Float64Array(m+1));
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){const s=fdmSim(A[i-1],B[j-1]);S[i][j]=s;D[i][j]=Math.max(D[i-1][j],D[i][j-1],s>0?D[i-1][j-1]+s:-1e9)}
+  const pairs=[];let i=n,j=m;
+  while(i>0&&j>0){if(D[i][j]===D[i][j-1])j--;else if(S[i][j]>0&&D[i][j]===D[i-1][j-1]+S[i][j]){pairs.push([i-1,j-1]);i--;j--}else i--}
+  return pairs.reverse();
+}
+const fmtClock=v=>{const s=Math.max(0,Math.round(v*60));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function fdmMerge(old,sheet){
+  const R={matched:0,added:0,resFix:0,whoFix:0,s7Fix:0,timed:0,sanc:0,dropped:0,check:[]};
+  const keep=old.filter(e=>!FDM_SANC.includes(e.type));R.dropped=old.filter(e=>FDM_SANC.includes(e.type)&&!e.fdm&&!/^(m_)?fdm_/.test(e.id)).length;
+  const ord=keep.slice().sort(avOrder),anch=new Map(),out=[];
+  ['us','opp'].forEach(t=>{
+    const reg=keep.some(e=>e.team===t&&e.type==='shot'&&!isGkEv(e))?'st':'gk';
+    const A=ord.filter(e=>e.team===t&&e.type==='shot'&&(reg==='gk')===isGkEv(e)),B=sheet.filter(e=>e.team===t&&e.type==='shot').sort((a,b)=>(a.half-b.half)||(clockMin(a)-clockMin(b))||(sheet.indexOf(a)-sheet.indexOf(b)));
+    const pairs=fdmAlign(A,B),usedA=new Set(),usedB=new Set();
+    // entre deux tirs appariés, un tir vidéo et un tir de la feuille restés seuls, de même nature (but ou non), sont le même tir
+    {const pa=new Set(pairs.map(x=>x[0])),pb=new Set(pairs.map(x=>x[1])),bounds=[[-1,-1],...pairs,[A.length,B.length]],add=[];
+     for(let k=0;k+1<bounds.length;k++){const [i0,j0]=bounds[k],[i1,j1]=bounds[k+1];let jb=j0+1;
+       for(let i=i0+1;i<i1;i++){if(pa.has(i))continue;const a=A[i];
+         for(let j=jb;j<j1;j++){const b=B[j];if(pb.has(j))continue;if((a.res==='goal')===(b.res==='goal')&&(!a.half||a.half===b.half)){add.push([i,j]);pb.add(j);jb=j+1;break}}}}
+     pairs.push(...add);pairs.sort((x,y)=>x[0]-y[0])}
+    pairs.forEach(([i,j])=>{
+      const a=A[i],b=B[j],e=Object.assign({},a,{clock:b.clock,half:b.half,fdm:b.fid});delete e.clockEst;delete e.chk;
+      const res=b.res==='goal'?'goal':b.res==='saved'?'saved':(['post','blocked','miss'].includes(a.res)?a.res:'miss');
+      if((res==='goal')!==(a.res==='goal')||(res==='saved')!==(a.res==='saved'))R.resFix++;
+      e.res=res;if(!isOn(e))e.cage=null;
+      if(b.p&&a.p!==b.p){if(a.p)R.whoFix++;e.p=b.p}
+      if(is7(b)&&!is7(a)){Object.assign(e,{zone:'7M',x:10,y:7,phase:'seven',esp:null});R.s7Fix++}
+      else if(!is7(b)&&is7(a)){Object.assign(e,{zone:null,x:null,y:null,phase:null});R.s7Fix++}
+      if(t==='opp')e.gk=(res==='saved'&&b.gk)?b.gk:(a.gk||b.gk||null);
+      anch.set(a.id,e);usedA.add(a);usedB.add(b);R.matched++;
+    });
+    A.forEach(a=>{if(!usedA.has(a)&&a.res==='goal')R.check.push(a.id)});
+    B.forEach(b=>{if(usedB.has(b))return;const e=Object.assign({id:'fdm_'+b.fid,ts:0},b,{fdm:b.fid});delete e.fid;if(reg==='gk')e.src='gk';out.push(e);R.added++});
+  });
+  // temps de jeu des actions non appariées : estimé entre les deux actions datées qui les entourent
+  const idx=ord.map(e=>anch.has(e.id)?anch.get(e.id):(e.clock&&!e.clockEst&&!FDM_SANC.includes(e.type)?e:null));
+  ord.forEach((e,k)=>{
+    if(anch.has(e.id)){out.push(anch.get(e.id));return}
+    const x=Object.assign({},e);if(R.check.includes(e.id))x.chk=1;
+    if(!idx[k]){let i=k-1,j=k+1;while(i>=0&&!idx[i])i--;while(j<ord.length&&!idx[j])j++;
+      const p=i>=0?idx[i]:null,q=j<ord.length?idx[j]:null;
+      if(p&&q&&p.half===q.half){const a=clockMin(p),b=clockMin(q);x.clock=fmtClock(a+(b-a)*(k-i)/(j-i));x.half=p.half}
+      else if(p&&(!q||p.half===x.half))x.clock=p.clock,x.half=p.half;
+      else if(q)x.clock=q.clock,x.half=q.half;
+      if(x.clock){x.clockEst=1;R.timed++}}
+    out.push(x);
+  });
+  sheet.filter(e=>FDM_SANC.includes(e.type)).forEach(b=>{const e=Object.assign({id:'fdm_'+b.fid,ts:0},b,{fdm:b.fid});delete e.fid;out.push(e);R.sanc++});
+  // ordre final : mi-temps, temps de jeu, puis ordre de la feuille (les actions vidéo restent derrière l’action datée qui les précède)
+  const fi=new Map();sheet.forEach((e,i)=>fi.set(e.fid,i));let last=-1,k=0;const key=new Map();
+  ord.forEach(e=>{const x=anch.get(e.id);if(x){last=fi.get(x.fdm);k=0;key.set(x,last)}else key.set(e.id,last+(++k)*1e-3)});
+  out.forEach(e=>{if(!key.has(e)&&!key.has(e.id))key.set(e,e.fdm&&fi.has(e.fdm)?fi.get(e.fdm):1e6)});
+  const kOf=e=>key.has(e)?key.get(e):key.get(e.id);
+  out.sort((a,b)=>(a.half-b.half)||(clockMin(a)-clockMin(b))||(kOf(a)-kOf(b)));
+  const base=old.length?Math.min(...old.map(e=>e.ts||Infinity).filter(isFinite).concat([Date.now()])):Date.now();out.forEach((e,i)=>{e.ts=base+i*1000});
+  return{events:out,R};
+}
+// Effectifs sur le terrain : chaque exclusion (ou disqualification) retire un joueur pendant 2 minutes
+function exclWins(m){const w={us:[],opp:[]};m.events.forEach(e=>{if((e.type==='excl'||e.type==='dis')&&e.clock){const c=clockMin(e);if(c!=null)w[e.team].push([c,c+2,e])}});return w}
+function effAt(W,e){const c=clockMin(e);if(c==null)return null;const n=t=>W[t].filter(([a,b])=>c>=a&&c<b).length;return{us:7-n('us'),opp:7-n('opp')}}
+function rdfOf(W,e){const f=effAt(W,e);if(!f)return null;return f.us===f.opp?'eq':f.us>f.opp?'sup':'inf'}
+const rdfTxt=f=>f?`${f.us} c ${f.opp}`:'';
+// Équipe MEHB qui joue le match
+const SQUADS={dep:'MEHB U15 ÉliteDep',reg:'MEHB U15 ÉliteRég'};
+const squadGuess=t=>/ligue|r[ée]g/i.test(t||'')?'reg':/essonne|comit|d[ée]p/i.test(t||'')?'dep':'';
+const squadOf=m=>m&&(SQUADS[m.squad]?m.squad:squadGuess(m.competition))||'';
+function askSquad(){
+  $('#modal-root').innerHTML=`<div class="modal"><div class="card" role="dialog" aria-modal="true" aria-label="Nouveau match"><div class="card-head"><h2>Nouveau match</h2><button class="icon-btn" data-act="closeModal" aria-label="Fermer">×</button></div>
+    <p class="hint">Quelle équipe joue ce match ?</p><div class="sq-pick">${Object.entries(SQUADS).map(([k,l])=>`<button class="btn primary" data-act="newSquad" data-v="${k}">${l}</button>`).join('')}</div></div></div>`;
+}
+/* ---------- Import de la feuille de match dans l’analyse vidéo ---------- */
+let PDFJS=null,FDM_P=null;
+function loadPdfJs(){
+  if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+  if(PDFJS)return PDFJS;
+  const base=APP?'':'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  PDFJS=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src=base+'pdf.min.js';sc.onload=()=>{const L=window.pdfjsLib;if(!L)return ko(new Error('pdf'));L.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.js';ok(L)};sc.onerror=()=>ko(new Error('pdf'));document.head.appendChild(sc)});
+  PDFJS.catch(()=>{PDFJS=null});
+  return PDFJS;
+}
+async function fdmRead(file){
+  const L=await loadPdfJs(),doc=await L.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,disableFontFace:true}).promise,pages=[];
+  for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
+    pages.push({w:vp.width,items:tc.items.filter(i=>i.str&&i.str.trim()&&Math.abs(i.transform[1])<.01&&i.transform[0]>0).map(i=>({s:i.str.trim(),x0:i.transform[4],x1:i.transform[4]+i.width,top:vp.height-i.transform[5]}))})}
+  return fdmParse(pages);
+}
+const fdmTitle=s=>String(s||'').split(/(\s+|-)/).map(w=>/^\p{Lu}{1,3}\.?$/u.test(w)&&!/^(DE|DU|LA|LE|LES|DES|ET|SUR)$/.test(w)?w:w.toLowerCase().replace(/(^|['’.])(\p{L})/gu,(a,b,c)=>b+c.toUpperCase())).join('');
+function fdmSplit(n){const t=String(n).split(/\s+/);let i=0;while(i<t.length-1&&!/\p{Ll}/u.test(t[i]))i++;return{nom:t.slice(0,i).join(' '),prenom:t.slice(i).join(' ')}}
+function fdmPlan(d){
+  const m=S.m,mass=n=>/MASSY/i.test(n);
+  let ti=mass(d.home)?0:mass(d.away)?1:-1;
+  const known=sp=>TEAM.players.some(p=>[p.nom+' '+p.prenom,p.prenom+' '+p.nom].some(x=>fdmNrm(x)===fdmNrm(sp.name)));
+  if(ti<0){const c=[0,1].map(t=>d.players.filter(p=>p.team===t&&known(p)).length);ti=c[0]>=c[1]?0:1;if(!c[ti])throw new Error('Impossible de trouver notre équipe sur la feuille.')}
+  const newTeam=[],ids=new Map();
+  const pidOf=sp=>{if(ids.has(sp.name))return ids.get(sp.name);const k=fdmNrm(sp.name);
+    let t=TEAM.players.find(p=>[p.nom+' '+p.prenom,p.prenom+' '+p.nom].some(x=>fdmNrm(x)===k));
+    if(!t){const id='j_mehb_'+k.replace(/ /g,'-');t=TEAM.players.find(p=>p.id===id)||newTeam.find(p=>p.id===id);
+      if(!t){const sn=fdmSplit(sp.name);t=Object.assign(newTP(),{id,prenom:fdmTitle(sn.prenom),nom:sn.nom,num:sp.num,nums:[sp.num],poste:sp.st.Arrets>0?'GB':''});newTeam.push(t)}}
+    ids.set(sp.name,t.id);return t.id};
+  const ours=d.players.filter(p=>p.team===ti),sheet=fdmEvents(d,ti,pidOf);
+  // joueurs du match : ceux de la feuille, avec le numéro porté ce jour-là
+  const players=m.players.map(p=>Object.assign({},p));let numFix=0,addP=0;
+  ours.forEach(sp=>{const id=pidOf(sp),t=TEAM.players.find(p=>p.id===id)||newTeam.find(p=>p.id===id),x=players.find(p=>p.id===id);
+    if(x){if(x.num!==sp.num){x.num=sp.num;numFix++}if(sp.st.Arrets>0&&!x.pos)x.pos='GB'}
+    else{players.push({id,num:sp.num,name:(t.prenom+' '+String(t.nom||'').charAt(0)+'.').trim(),pos:sp.st.Arrets>0?'GB':(t.poste||''),alt:[]});addP++}});
+  const {events,R}=fdmMerge(m.events,sheet);
+  const sc=t=>stEv(events).filter(e=>e.team===t&&e.type==='shot'&&e.res==='goal').length,us=ti===0?d.sh:d.sa,op=ti===0?d.sa:d.sh;
+  const opp=fdmTitle(ti===0?d.away:d.home),warn=[];
+  if(m.date&&d.date&&m.date!==d.date)warn.push(`La feuille date du ${fmtDate(d.date)}, ce match du ${fmtDate(m.date)}.`);
+  if(m.opponent&&fdmNrm(m.opponent).split(' ').filter(w=>w.length>3).every(w=>!fdmNrm(opp).includes(w)))warn.push(`Adversaire sur la feuille : ${opp} (ce match : ${m.opponent}).`);
+  return{d,ti,events,R,players,newTeam,numFix,addP,us,op,got:[sc('us'),sc('opp')],opp,squad:squadGuess(d.org),warn,
+    oppNums:[...new Set(m.oppNums.concat(d.players.filter(p=>p.team!==ti).map(p=>p.num)))].sort((a,b)=>(+a||999)-(+b||999))};
+}
+async function fdmLoad(file){
+  if(!file)return;
+  if(S.m.example){toast('Crée d’abord un vrai match.');return}
+  toast('Lecture de la feuille de match…');
+  try{FDM_P=fdmPlan(await fdmRead(file))}
+  catch(e){console.error(e);FDM_P=null;toast(e&&e.message&&!/^pdf$/.test(e.message)?e.message:(APP?'Lecture impossible : ouvre l’appli une fois avec du réseau, puis réessaie.':'Lecture du PDF impossible.'));return}
+  const P=FDM_P,R=P.R,li=(n,t)=>n?`<li>${t}</li>`:'';
+  $('#modal-root').innerHTML=`<div class="modal"><div class="card" role="dialog" aria-modal="true" aria-label="Feuille de match"><div class="card-head"><h2>Feuille de match ${esc(P.d.code)}</h2><button class="icon-btn" data-act="closeModal" aria-label="Fermer">×</button></div>
+    <p><strong>${esc(fdmTitle(P.d.home))} – ${esc(fdmTitle(P.d.away))} : ${P.d.sh}-${P.d.sa}</strong><br><span class="hint">${esc(fmtDate(P.d.date))}${P.d.jour?' · '+esc(P.d.jour):''} · ${P.d.events.length} lignes au déroulé</span></p>
+    ${P.warn.length?`<p class="err">${P.warn.map(esc).join('<br>')}</p>`:''}
+    <ul class="ins fdm-sum">
+      ${li(1,`${plural(R.matched,'tir')} de ton analyse retrouvé${R.matched>1?'s':''} sur la feuille : ils prennent le temps de jeu de la feuille et gardent l’endroit du tir et la cage.`)}
+      ${li(R.resFix,`${plural(R.resFix,'résultat')} corrigé${R.resFix>1?'s':''} (but, arrêt ou tir manqué) d’après la feuille.`)}
+      ${li(R.whoFix,`${plural(R.whoFix,'tireur')} corrigé${R.whoFix>1?'s':''}.`)}
+      ${li(R.s7Fix,`${plural(R.s7Fix,'tir')} reclassé${R.s7Fix>1?'s':''} en jet de 7 m ou l’inverse.`)}
+      ${li(R.added,`${plural(R.added,'tir')} de la feuille absent${R.added>1?'s':''} de ton analyse ajouté${R.added>1?'s':''}, sans endroit.`)}
+      ${li(R.sanc,`${plural(R.sanc,'sanction')} et temps morts repris de la feuille${R.dropped?` (remplacent les ${R.dropped} notés à la vidéo)`:''} : ils donnent les périodes de supériorité et d’infériorité numérique.`)}
+      ${li(R.timed,`${plural(R.timed,'autre action')} (pertes, tirs non retrouvés…) daté${R.timed>1?'es':'e'} à peu près, entre les actions qui les entourent.`)}
+      ${li(P.numFix+P.addP,`Joueurs : ${P.addP?plural(P.addP,'joueur')+' ajouté'+(P.addP>1?'s':'')+' au match':''}${P.addP&&P.numFix?', ':''}${P.numFix?plural(P.numFix,'numéro')+' corrigé'+(P.numFix>1?'s':''):''}${P.newTeam.length?` (${plural(P.newTeam.length,'nouveau joueur')} dans l’effectif)`:''}.`)}
+      ${li(R.check.length,`<strong>${plural(R.check.length,'but')} de ton analyse introuvable${R.check.length>1?'s':''} sur la feuille</strong> : gardé${R.check.length>1?'s':''} et marqué${R.check.length>1?'s':''} « à vérifier ».`)}
+    </ul>
+    <p class="hint">Score après import : ${P.got[0]}-${P.got[1]} (feuille : ${P.us}-${P.op}). Une sauvegarde de l’état actuel est faite avant.</p>
+    <div class="row"><button class="btn primary" data-act="fdmApply">Appliquer</button><button class="btn ghost" data-act="closeModal">Annuler</button></div></div></div>`;
+}
+async function fdmApply(){
+  const P=FDM_P;if(!P)return;FDM_P=null;$('#modal-root').innerHTML='';
+  try{await takeSnap('avant feuille de match')}catch(e){}
+  const m=S.m,before={events:m.events,players:m.players,oppNums:m.oppNums,opponent:m.opponent,venue:m.venue,side:m.side,competition:m.competition,date:m.date,squad:m.squad,fdm:m.fdm};
+  if(P.newTeam.length){TEAM.players.push(...P.newTeam);touchTeam()}
+  P.players.forEach(p=>{const t=tById(p.id);if(t&&p.num&&!(t.nums||[]).includes(p.num)){t.nums=numList([...(t.nums||[]),t.num,p.num]);if(!t.num)t.num=p.num;t.updatedAt=Date.now();touchTeam()}});
+  Object.assign(m,{events:P.events,players:P.players,oppNums:P.oppNums,side:P.ti===0?'dom':'ext',fdm:{code:P.d.code,at:Date.now()}});
+  if(!m.opponent)m.opponent=P.opp;if(!m.venue&&P.d.salle)m.venue=fdmTitle(P.d.salle);if(P.d.date)m.date=P.d.date;
+  if(!m.competition)m.competition=[P.d.comp,P.d.jour].filter(Boolean).join(' · ');if(!m.squad&&P.squad)m.squad=P.squad;
+  touch();renderAll();
+  toast(`Feuille appliquée · score ${P.got[0]}-${P.got[1]}`,{label:'Annuler',fn:()=>{Object.assign(S.m,before);touch();renderAll()}});
+}
+// Supériorité et infériorité numériques du match
+function unevenRows(m){
+  const W=exclWins(m),rows=[];
+  ['us','opp'].forEach(t=>W[t].forEach(([a,b,e])=>rows.push({a,b,t,e})));
+  return rows.sort((x,y)=>(x.e.half-y.e.half)||(x.a-y.a));
+}
+function rdfRows(m,L){
+  const W=exclWins(m),sh=t=>shotsOf(L,t);
+  return [['eq','À égalité numérique'],['sup','Nous en supériorité'],['inf','Nous en infériorité']].map(([k,l])=>{const a=sh('us').filter(e=>rdfOf(W,e)===k),b=sh('opp').filter(e=>rdfOf(W,e)===k);return a.length||b.length?[l,`${goals(a)}/${a.length}`,pct(goals(a),a.length),`${goals(b)}/${b.length}`,pct(goals(b),b.length)]:null}).filter(Boolean);
+}
 /* ---------- Tendances du match (collectives, sans conseil ni stat individuelle) ---------- */
 const clockMin=e=>{const c=String(e&&e.clock||'').split(':');return c.length===2&&c[0]!==''?(+c[0])+(+c[1])/60:null};
 const ZGRP=[['7M',['7M'],'sur jet de 7 m'],['AIL',['ALG','ALD'],'des ailes'],['ESP',['E12','E56'],'des postes 1/2 et 5/6'],['CEN',['PVT','TRAV'],'au pivot et à la traverse'],['LOIN',['PRES','LOIN'],'de loin (au près, loin)']];
@@ -2086,7 +2338,7 @@ function trends(m,L0){
    if(p1.length+p2.length>=3)def.push(`Tirs cadrés adverses au 1er poteau : ${goals(p1)} buts sur ${p1.length} ; au 2nd poteau : ${goals(p2)} sur ${p2.length}.`)}
   {const e2=gO.map(espOf).filter(Boolean);if(e2.length>=4){const top=Object.entries(countBy(e2,x=>x)).sort((a,b)=>b[1]-a[1])[0];if(top[1]>=2)def.push(`Espace le plus touché par l’adversaire : ${top[0]} (${top[1]} buts sur ${e2.length} avec l’espace connu).`)}}
   // ----- discipline et temps morts -----
-  const ex=t=>L0.filter(e=>e.team===t&&e.type==='excl'),tto=t=>L0.filter(e=>e.team===t&&e.type==='tto');
+  const ex=t=>L0.filter(e=>e.team===t&&(e.type==='excl'||e.type==='dis')),tto=t=>L0.filter(e=>e.team===t&&e.type==='tto');
   const xu=ex('us'),xo=ex('opp');
   if(xu.length||xo.length){
     const win=(a,d)=>a.map(clockMin).filter(v=>v!=null).map(v=>[v,v+d]);
@@ -2129,10 +2381,10 @@ function vReport(){
   const zr=ZONES.map(z=>{const a=usg.filter(e=>e.zone===z[0]),b=opg.filter(e=>e.zone===z[0]);if(!a.length&&!b.length)return null;return[z[1],`${goals(a)}/${a.length}`,pct(goals(a),a.length),`${goals(b)}/${b.length}`,pct(goals(b),b.length)]}).filter(Boolean);
   const phr=PH.map(([k,,l])=>{const a=us.filter(e=>e.phase===k),b=op.filter(e=>e.phase===k);if(!a.length&&!b.length)return null;return[l,`${goals(a)}/${a.length}`,pct(goals(a),a.length),`${goals(b)}/${b.length}`,pct(goals(b),b.length)]}).filter(Boolean);
   const dr=DEFS.map(d=>{const a=us.filter(e=>e.def===d),lo=L.filter(e=>e.team==='us'&&e.type==='loss'&&e.def===d).length;if(!a.length&&!lo)return null;return[esc(d),a.length,goals(a),pct(goals(a),a.length),lo]}).filter(Boolean);
-  const er=espRowsTbl(us,op),tr=trends(m,L0);
+  const er=espRowsTbl(us,op),tr=trends(m,L0),rdr=rdfRows(m,L);
   const noXY=n=>n?`<p class="hint">${n} tir${n>1?'s':''} sans zone touchée, non affiché${n>1?'s':''}.</p>`:'';
   const half=id=>{const a=gkStat(evs(m,1),'us',id),b=gkStat(evs(m,2),'us',id),t=gkStat(L0,'us',id);return `${pct(t.s,t.t)} d’arrêts · ${t.s} sur ${t.t} tirs cadrés${u.repPer?'':` · 1re MT ${pct(a.s,a.t)} · 2e MT ${pct(b.s,b.t)}`}`};
-  return `${banner()}<div class="pane-head"><div><h1>Rapport de match</h1><p class="hint">${m.opponent?'vs '+esc(m.opponent)+' · ':''}${esc(fmtDate(m.date))} · ${m.events.length} actions relevées</p></div>${perChips('repPer',u.repPer,true)}</div>
+  return `${banner()}<div class="pane-head"><div><h1>Rapport de match</h1><p class="hint">${squadOf(m)?esc(SQUADS[squadOf(m)])+' · ':''}${m.opponent?'vs '+esc(m.opponent)+' · ':''}${esc(fmtDate(m.date))} · ${m.events.length} actions relevées</p></div>${perChips('repPer',u.repPer,true)}</div>
   ${APP&&needBackup()?(CLOUD?`<div class="banner"><span>Ce match n’est pas encore sur le serveur du club. Synchronise pour ne rien perdre.</span><button class="btn primary" data-act="openCloud">Synchroniser maintenant</button></div>`:(ghOn()?'':`<div class="banner"><span>Ce match n’est enregistré que sur cet appareil. Range une sauvegarde pour ne rien perdre.</span><button class="btn primary" data-act="bkExport">Sauvegarder maintenant</button></div>`)):''}
   <div class="card pdfcard"><div class="card-head"><div><h2>Rapport PDF</h2><p class="hint">A4 à télécharger, partager ou imprimer : score, tendances du match, tirs, gardiens et notes.</p></div><button class="btn primary" data-act="exportPdf" ${m.events.length?'':'disabled'}>Télécharger le PDF</button></div></div>
   <section class="rep-sec"><h2 class="sect">Le match</h2>
@@ -2155,7 +2407,8 @@ function vReport(){
   <div class="split">
     <div class="card"><h2>Par espace (0-1 … 6-0)</h2>${tbl(['Espace','MEHB','Réussite','Adversaire','Réussite'],er)}<p class="hint">Vu du tireur. Dans Pivot et Traverse, déduit de l’endroit du tir.</p></div>
     <div class="card"><h2>Contre chaque défense adverse</h2>${tbl(['Défense','Tirs','Buts','Réussite','Pertes'],dr)}</div>
-  </div></section>
+  </div>
+  ${rdr.some(r=>r[0]!=='À égalité numérique')?`<div class="card"><h2>Selon l’effectif sur le terrain</h2>${tbl(['Situation','MEHB','Réussite','Adversaire','Réussite'],rdr)}<p class="hint">D’après les exclusions de 2 minutes de la feuille de match.</p></div>`:''}</section>
   ${timeline(m,u.repPer)}
   <div class="card"><h2>Notes<span class="count">${m.notes.length}</span></h2>${m.notes.length?`<ul class="notes">${m.notes.slice().sort((a,b)=>a.ts-b.ts).map(n=>`<li style="grid-template-columns:1fr"><div><div class="meta"><span>${HALFL[n.half]||''}</span><span>${hhmm(n.ts)}</span>${n.min?`<span>${esc(n.min)}e min</span>`:''}${n.tag?`<span class="pill">${esc(n.tag)}</span>`:''}</div><p>${esc(n.text)}</p></div></li>`).join('')}</ul>`:'<p class="hint">Aucune note.</p>'}</div>
   <div class="card"><div class="card-head"><h2>Relevé brut</h2></div>
@@ -2164,10 +2417,12 @@ function vReport(){
 }
 
 function vHistory(){
-  const list=IDX.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.updatedAt-a.updatedAt);
+  const sqOf=x=>x.sq!=null?x.sq:squadOf(getMatch(x.id)),f=S.ui.histSq||'';
+  const list=IDX.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.updatedAt-a.updatedAt).filter(x=>!f||sqOf(x)===f);
   const where=S.sync==='local'?'Les matchs sont gardés sur cet appareil.':'Les matchs sont enregistrés dans ton compte et se retrouvent sur tes autres appareils.';
   return `<div class="pane-head"><div><h1>Historique</h1><p class="hint">${where}</p></div><button class="btn primary" data-act="newMatch">Nouveau match</button></div>
-  ${list.length?`<ul class="hist">${list.map(x=>{const cur=x.id===S.m.id,conf=S.ui.confirmDel===x.id;return `<li class="${cur?'cur':''}"><div class="info"><b>${x.opponent?'vs '+esc(x.opponent):'Sans adversaire'}</b><span>${esc(fmtDate(x.date))} · ${x.n} action${x.n>1?'s':''} · buts relevés ${x.us}–${x.op}</span></div>
+  <div class="chips"><button class="chip" data-act="histSq" data-v="" aria-pressed="${!f}">Toutes les équipes</button>${Object.entries(SQUADS).map(([k,l])=>`<button class="chip" data-act="histSq" data-v="${k}" aria-pressed="${f===k}">${l}</button>`).join('')}</div>
+  ${list.length?`<ul class="hist">${list.map(x=>{const cur=x.id===S.m.id,conf=S.ui.confirmDel===x.id;return `<li class="${cur?'cur':''}"><div class="info"><b>${x.opponent?'vs '+esc(x.opponent):'Sans adversaire'}</b><span>${sqOf(x)?esc(SQUADS[sqOf(x)])+' · ':''}${esc(fmtDate(x.date))} · ${x.n} action${x.n>1?'s':''} · buts relevés ${x.us}–${x.op}</span></div>
     <div class="row">${cur?'<span class="pill">Match ouvert</span>':`<button class="btn" data-act="open" data-id="${x.id}">Ouvrir</button>`}<button class="btn" data-act="openAs" data-v="match" data-id="${x.id}">Modifier la feuille</button><button class="btn" data-act="openAs" data-v="video" data-id="${x.id}">Analyse vidéo</button><button class="btn" data-act="pdfOf" data-id="${x.id}" ${x.n?'':'disabled'}>Rapport PDF</button>${conf?`<button class="btn danger" data-act="doDel" data-id="${x.id}">Supprimer définitivement</button><button class="btn ghost" data-act="cancelDel">Garder</button>`:`<button class="icon-btn" data-act="askDel" data-id="${x.id}" aria-label="Supprimer ce match">×</button>`}</div></li>`}).join('')}</ul>`
   :`<div class="card"><h2>Aucun match enregistré</h2><p class="hint">Crée un match : il apparaîtra ici dès la première modification et restera accessible pour revoir le rapport.</p></div>`}`;
 }
@@ -2644,7 +2899,7 @@ function buildMatchPdf(JS,m){
    F('bolditalic',29,PCOL.white);const ws=['B','2','T'].map(c=>doc.getTextWidth(c));let cx=x+(sz-ws.reduce((a,b)=>a+b,0))/2-.4;['B','2','T'].forEach((c,i)=>{doc.setTextColor(...(i===1?PCOL.gold:PCOL.white));doc.text(c,cx,yy+14.2);cx+=ws[i]})}
   F('bold',8.5,PCOL.gold);T('RAPPORT DE MATCH',M+30,11);
   F('bolditalic',18,PCOL.white);let ttl=pdfT(`MEHB vs ${m.opponent||'adversaire'}`.toUpperCase());while(ttl.length>6&&doc.getTextWidth(ttl)>118)ttl=ttl.slice(0,-2)+'…';doc.text(ttl,M+30,20);
-  F('normal',9,PCOL.light);{const ml=doc.splitTextToSize(pdfT([fmtDate(m.date),SIDEL[m.side]||'',m.competition,m.venue].filter(Boolean).join(' · ')),104).slice(0,2);doc.text(ml,M+30,26.5,{lineHeightFactor:1.25})}
+  F('normal',9,PCOL.light);{const ml=doc.splitTextToSize(pdfT([SQUADS[squadOf(m)],fmtDate(m.date),SIDEL[m.side]||'',m.competition,m.venue].filter(Boolean).join(' · ')),104).slice(0,2);doc.text(ml,M+30,26.5,{lineHeightFactor:1.25})}
   F('bold',26,PCOL.white);T(`${sc.us} – ${sc.op}`,W-M,21,{align:'right'});F('normal',7,PCOL.light);T('BUTS RELEVÉS · MEHB – ADVERSAIRE',W-M,27,{align:'right'});
   y=44;
   // ----- résumé -----
@@ -2674,6 +2929,7 @@ function buildMatchPdf(JS,m){
   shotBlock('Attaque MEHB',us,'us',usg);
   const dr=DEFS.map(d=>{const a=us.filter(e=>e.def===d),lo=L.filter(e=>e.team==='us'&&e.type==='loss'&&e.def===d).length;return a.length||lo?[d,a.length,{b:goals(a)},pct(goals(a),a.length),lo]:null}).filter(Boolean);
   if(dr.length){need(tableH(dr.length)+8);label('Contre chaque défense adverse',M,y+2);y+=4;y+=table(M,y,[70,28,28,30,30],['Défense','Tirs','Buts','%','Pertes'],dr)+5}
+  {const rr=rdfRows(m,L);if(rr.some(r=>r[0]!=='À égalité numérique')){need(tableH(rr.length)+8);label('Selon l’effectif sur le terrain',M,y+2);y+=4;y+=table(M,y,[70,28,30,28,30],['Situation','MEHB','%','Adversaire','%'],rr)+5}}
   shotBlock('Défense · tirs adverses',op,'opp',opg);
   F('normal',8.5,PCOL.ink);need(8);T(`Pertes de balle provoquées chez l’adversaire : ${cnt(L,'opp','loss')}`,M,y+2);y+=8;
   // ----- gardiens -----
@@ -3081,7 +3337,11 @@ document.addEventListener('click',e=>{
     case 'half':u.half=+v;saveUI();renderHeader();if(['notes','stats','video','gkin'].includes(S.view))renderView();break;
     case 'wake':toggleWake();break;
     case 'theme':THEME=THEME==='jour'?'nuit':'jour';LS.set('b2t.theme',THEME);applyTheme();renderTop();break;
-    case 'newMatch':startNew();break;
+    case 'newMatch':askSquad();break;
+    case 'newSquad':$('#modal-root').innerHTML='';startNew(v);break;
+    case 'squad':m.squad=v;touch();renderView();renderHeader();break;
+    case 'histSq':u.histSq=v;renderView();break;
+    case 'fdmApply':fdmApply();break;
     case 'side':m.side=v;touch();renderView();renderHeader();break;
     case 'mnum':{const p=pById(id);if(p){p.num=v;touch();renderView()}break}
     case 'pick':u.pick=u.pick===id?null:id;renderView();break;
@@ -3173,7 +3433,7 @@ function onField(t){
   if(t.id==='note-min'){S.ui.noteMin=t.value;return}
 }
 document.addEventListener('input',e=>onField(e.target));
-document.addEventListener('change',e=>{if(e.target.id==='bk-file'){readBackup(e.target.files);e.target.value='';return}if(e.target.dataset&&e.target.dataset.photo){setPhoto(e.target.dataset.photo,e.target.files&&e.target.files[0]);e.target.value='';return}if(e.target.tagName==='SELECT')onField(e.target)});
+document.addEventListener('change',e=>{if(e.target.id==='fdm-file'){fdmLoad(e.target.files&&e.target.files[0]);e.target.value='';return}if(e.target.id==='bk-file'){readBackup(e.target.files);e.target.value='';return}if(e.target.dataset&&e.target.dataset.photo){setPhoto(e.target.dataset.photo,e.target.files&&e.target.files[0]);e.target.value='';return}if(e.target.tagName==='SELECT')onField(e.target)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='opp-add'){e.preventDefault();addOpp()}if(e.key==='Escape')$('#modal-root').innerHTML='';});
 
 document.addEventListener('visibilitychange',()=>{if(S.m&&document.visibilityState==='hidden')maybeSnap('auto',30*60e3)});
