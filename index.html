@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Banc2Touche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070A20">
-<meta name="b2t-version" content="2026-11-15-1">
+<meta name="b2t-version" content="2026-12-14-1">
 <meta name="description" content="Outils de banc pour coacher les matchs du Massy Essonne Handball">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-11-15-1">
-<link rel="icon" type="image/png" href="icon-192.png?v=2026-11-15-1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-1">
+<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-1">
 <title>Banc2Touche</title>
 <style>
-/* Appli installée (version 2026-11-15-1) : mêmes bases que le site, polices embarquées pour le hors-ligne */
+/* Appli installée (version 2026-12-14-1) : mêmes bases que le site, polices embarquées pour le hors-ligne */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#070A20}
 body{margin:0;font:14px system-ui,-apple-system,sans-serif}
@@ -985,6 +985,8 @@ const GZT={HG:'en haut à gauche',MG:'à mi-hauteur à gauche',BG:'en bas à gau
 const GZ_OLD={1:'HG',2:'LOB',3:'HD',4:'MG',5:'SOUS',6:'MD',7:'BG',8:'SOUS',9:'BD'};
 const cz=e=>{const c=e&&e.cage;if(c==null||c==='')return null;return GZL[c]?c:(GZ_OLD[+c]||null)};
 const mirrorZ=k=>({HG:'HD',HD:'HG',MG:'MD',MD:'MG',BG:'BD',BD:'BG'})[k]||k;
+const TEAMS=['MEHB1','MEHB2'];
+const inTeam=(p,eq)=>!eq||(Array.isArray(p.equipes)&&p.equipes.includes(eq));
 const SIDEL={dom:'À domicile',ext:'À l’extérieur',neutre:'Terrain neutre'};
 const SIDES={dom:'Domicile',ext:'Extérieur',neutre:'Terrain neutre'};
 const NTAGS=['Attaque','Défense','Gardien','Adversaire','À revoir'];
@@ -1022,7 +1024,7 @@ const PHASES=[
   ['pendant','Pendant','Pendant le match',[['gkin','Gardiens'],['stats','Stats'],['notes','Notes'],'Mi-temps',['bilan','Bilan'],['gk','Bilan GB'],['cage','Cage'],['tactic','Tactique']]],
   ['apres','Après','Après le match',[['report','Rapport'],['history','Historique']]]];
 const phaseOf=v=>(PHASES.find(p=>p[3].some(it=>Array.isArray(it)&&it[0]===v))||PHASES[1])[0];
-const UI0={gkTeam:'opp',gkXy:null,gkZone:null,gkCage:null,gkSeven:false,gkView:'shooter',act:null,autoPoss:true,esp:null,czBy:'zone',czEsp:'',bilBy:'zone',czSide:'opp',czZone:'',czPer:0,czView:'gk',czGk:'',autoSwap:true,half:1,team:'us',p:null,zone:null,xy:null,cage:null,phase:'placed',oppDef:'0-6',gk:'',pick:null,gkSide:'us',gkSel:'',gkPer:0,noteTag:'',noteFilter:'',noteDraft:'',noteMin:'',bilPer:1,repPer:0,confirmDel:null,tdel:null,tsel:null,tconf:false};
+const UI0={eq:'',gkTeam:'opp',gkXy:null,gkZone:null,gkCage:null,gkSeven:false,gkView:'shooter',act:null,autoPoss:true,esp:null,czBy:'zone',czEsp:'',bilBy:'zone',czSide:'opp',czZone:'',czPer:0,czView:'gk',czGk:'',autoSwap:true,half:1,team:'us',p:null,zone:null,xy:null,cage:null,phase:'placed',oppDef:'0-6',gk:'',pick:null,gkSide:'us',gkSel:'',gkPer:0,noteTag:'',noteFilter:'',noteDraft:'',noteMin:'',bilPer:1,repPer:0,confirmDel:null,tdel:null,tsel:null,tconf:false};
 const S={m:null,mode:'match',tview:'team',tp:null,view:'gkin',lastV:{avant:'match',pendant:'gkin',apres:'report'},ui:Object.assign({},UI0),tac:null,sync:'local'};
 const MC={};               // copies des matchs en mémoire
 let IDX=LS.get('hb.idx',[]); if(!Array.isArray(IDX))IDX=[];
@@ -1431,7 +1433,7 @@ function convTiles(){
   const m=S.m,sel=new Set(m.players.map(p=>p.id));
   if(m.example)return `<div class="tiles conv">${m.players.slice().sort(numSort).map(p=>`<div class="tile ${p.pos==='GB'?'gk':''}"><b>${esc(p.num)}</b><span>${esc(p.name)}</span></div>`).join('')}</div><p class="hint">Dans un vrai match, tu choisis ici les joueurs de ton effectif.</p>`;
   if(TEAM.example||!TEAM.players.length)return `<p class="hint">Ajoute d’abord tes joueurs dans l’onglet Effectif, ou importe une sauvegarde. Tu pourras ensuite les sélectionner ici d’une touche.</p><div class="row"><button class="btn primary" data-act="mode" data-v="team">Aller à l’effectif</button></div>`;
-  const ps=TEAM.players.slice().sort(teamSort),full=m.players.length>=16,extra=m.players.filter(p=>!tById(p.id));
+  const ps=TEAM.players.slice().sort((a,b)=>(inTeam(b,m.equipe)-inTeam(a,m.equipe))||teamSort(a,b)),full=m.players.length>=16,extra=m.players.filter(p=>!tById(p.id));
   return `<div class="tiles conv">${ps.map(p=>{const on=sel.has(p.id);return `<button class="tile ${p.poste==='GB'?'gk':''} ${p.photo?'hasph':''}" data-act="convoke" data-id="${p.id}" aria-pressed="${on}" ${!on&&full?'disabled':''}>${p.photo?`<img class="tav" src="${p.photo}" alt="">`:''}<b>${esc(p.num||ptag({name:tShort(p)}))}</b><span>${esc(tShort(p))}${p.poste?' · '+p.poste:''}</span></button>`}).join('')}</div>${extra.length?`<p class="hint">Aussi sur la feuille, hors effectif : ${extra.map(p=>esc('n°'+p.num+' '+p.name)).join(', ')}.</p>`:''}`;
 }
 function vMatch(){
@@ -1442,6 +1444,7 @@ function vMatch(){
       <label class="f">Adversaire<input id="f-opp" class="in" data-bind="opponent" value="${esc(m.opponent)}" placeholder="Nom de l’équipe adverse" autocomplete="off"></label>
       <div class="row2"><label class="f">Date<input id="f-date" type="date" class="in" data-bind="date" value="${esc(m.date)}"></label><label class="f">Salle<input id="f-venue" class="in" data-bind="venue" value="${esc(m.venue)}" placeholder="Gymnase" autocomplete="off"></label></div>
       <label class="f">Compétition ou catégorie<input id="f-comp" class="in" data-bind="competition" value="${esc(m.competition)}" placeholder="Ex. U17 régional, journée 6" autocomplete="off"></label>
+      <div class="f">Équipe${eqSeg('eqm',m.equipe,'Aucune')}</div>
       <div class="f">Lieu<div class="seg">${Object.entries(SIDEL).map(([v,l])=>`<button data-act="side" data-v="${v}" aria-pressed="${m.side===v}">${l}</button>`).join('')}</div></div>
     </div>
     <div class="card"><div class="card-head"><h2>Joueurs sélectionnés<span class="count">${n}/16</span></h2><button class="btn ${n?'':'primary'}" data-act="go" data-v="compo">${n?'Modifier la sélection':'Choisir les joueurs'}</button></div>
@@ -1879,13 +1882,17 @@ function vReport(){
 }
 
 function vHistory(){
-  const list=IDX.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.updatedAt-a.updatedAt);
+  const list=IDX.filter(x=>inEq(getMatch(x.id))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.updatedAt-a.updatedAt);
   const where=S.sync==='local'?'Les matchs sont gardés sur cet appareil.':'Les matchs sont enregistrés dans ton compte et se retrouvent sur tes autres appareils.';
   return `<div class="pane-head"><div><h1>Historique</h1><p class="hint">${where}</p></div><button class="btn primary" data-act="newMatch">Nouveau match</button></div>
-  ${list.length?`<ul class="hist">${list.map(x=>{const cur=x.id===S.m.id,conf=S.ui.confirmDel===x.id;return `<li class="${cur?'cur':''}"><div class="info"><b>${x.opponent?'vs '+esc(x.opponent):'Sans adversaire'}</b><span>${esc(fmtDate(x.date))} · ${x.n} action${x.n>1?'s':''} · buts relevés ${x.us}–${x.op}</span></div>
+  <div class="row">${eqSeg('eqf',S.ui.eq,'Tous')}</div>
+  ${list.length?`<ul class="hist">${list.map(x=>{const cur=x.id===S.m.id,conf=S.ui.confirmDel===x.id;return `<li class="${cur?'cur':''}"><div class="info"><b>${x.opponent?'vs '+esc(x.opponent):'Sans adversaire'}</b><span>${getMatch(x.id)&&getMatch(x.id).equipe?esc(getMatch(x.id).equipe)+' · ':''}${esc(fmtDate(x.date))} · ${x.n} action${x.n>1?'s':''} · buts relevés ${x.us}–${x.op}</span></div>
     <div class="row">${cur?'<span class="pill">Match ouvert</span>':`<button class="btn" data-act="open" data-id="${x.id}">Ouvrir</button>`}${conf?`<button class="btn danger" data-act="doDel" data-id="${x.id}">Supprimer définitivement</button><button class="btn ghost" data-act="cancelDel">Garder</button>`:`<button class="icon-btn" data-act="askDel" data-id="${x.id}" aria-label="Supprimer ce match">×</button>`}</div></li>`}).join('')}</ul>`
   :`<div class="card"><h2>Aucun match enregistré</h2><p class="hint">Crée un match : il apparaîtra ici dès la première modification et restera accessible pour revoir le rapport.</p></div>`}`;
 }
+
+const eqSeg=(act,cur,all)=>`<div class="seg" role="group" aria-label="Équipe">${[['',all]].concat(TEAMS.map(t=>[t,t])).map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${(cur||'')===v}">${l}</button>`).join('')}</div>`;
+const inEq=m=>!S.ui.eq||(m&&m.equipe===S.ui.eq);
 
 /* ---------- Équipe : base de données joueurs ---------- */
 const POSTE_ORDER={GB:0,AG:1,ARG:2,DC:3,ARD:4,AD:5,PIV:6};
@@ -1969,11 +1976,12 @@ function pcard(p,ms,del){
   return `<button class="pcard ${gk?'gk':''} ${del?'del':''} ${on?'picked':''}" data-act="${del?'tsel':'tp'}" data-id="${p.id}" ${del?`aria-pressed="${on}" aria-label="${on?'Désélectionner':'Sélectionner'} ${esc(tFull(p))}"`:''}>${del?`<span class="pcheck" aria-hidden="true">${on?'✓':''}</span>`:''}${p.photo?`<span class="pnum ph"><img src="${p.photo}" alt=""><i>${esc(p.num||'–')}</i></span>`:`<span class="pnum">${esc(p.num||'–')}</span>`}<span class="pid"><b>${esc(tFull(p))}</b><small>${esc(posteTxt(p,true))}${a!=null?` · ${a} ans`:''}</small></span><span class="pst"><span><b>${k1[0]}</b>${k1[1]}</span><span><b>${k2[0]}</b>${k2[1]}</span><span><b>${st.loss}</b>pertes</span><span><b>${st.mj}</b>matchs</span></span></button>`;
 }
 function vTeam(){
-  const ms=teamMatches(),ps=TEAM.players.slice().sort(teamSort),gl=ps.filter(p=>p.poste==='GB'),fl=ps.filter(p=>p.poste&&p.poste!=='GB'),nl=ps.filter(p=>!p.poste);
+  const ms=teamMatches().filter(inEq),ps=TEAM.players.filter(p=>inTeam(p,S.ui.eq)).sort(teamSort),gl=ps.filter(p=>p.poste==='GB'),fl=ps.filter(p=>p.poste&&p.poste!=='GB'),nl=ps.filter(p=>!p.poste);
   const miss=!TEAM.example&&!TEAM.seedDone?seedMissing().length:0;
   if(S.ui.tsel&&TEAM.example)S.ui.tsel=null;
   const del=!!S.ui.tsel,nsel=del?S.ui.tsel.filter(id=>tById(id)).length:0;
   return `${teamBanner()}<div class="pane-head"><div><h1>Joueurs</h1><p class="hint">${plural(ps.length,'joueur')} · stats cumulées sur ${plural(ms.length,'match')}. Touche un joueur pour ouvrir sa fiche.</p></div>${del?'':`<div class="row">${miss?`<button class="btn" data-act="importSeed">Importer la liste du club (${miss})</button>`:''}${!TEAM.example&&ps.length?'<button class="btn" data-act="tdelMode">Supprimer des joueurs</button>':''}<button class="btn primary" data-act="taddp">Ajouter un joueur</button></div>`}</div>
+  <div class="row">${eqSeg('eqf',S.ui.eq,'Tous')}</div>
   ${del?`<div class="card delbar"><div class="card-head"><div><h2>Supprimer des joueurs</h2><p class="hint">Touche les joueurs à supprimer, puis confirme.</p></div><div class="row">
     ${S.ui.tconf?`<span class="delq">Supprimer définitivement ${plural(nsel,'joueur')} ?</span><button class="btn danger" data-act="tdelManyGo">Oui, supprimer</button><button class="btn" data-act="tdelManyNo">Non</button>`
     :`<button class="btn" data-act="tselAll">${nsel===ps.length?'Tout désélectionner':'Tout sélectionner'}</button><button class="btn danger" data-act="tdelMany" ${nsel?'':'disabled'}>Supprimer (${nsel})</button><button class="btn ghost" data-act="tdelCancel">Terminé</button>`}
@@ -2052,7 +2060,7 @@ function vProfile(){
   </div>`;
 }
 function vSeason(){
-  const ms=teamMatches(),all=ms.flatMap(m=>stEv(m.events)),us=all.filter(e=>e.team==='us'&&e.type==='shot'),op=all.filter(e=>e.team==='opp'&&e.type==='shot');
+  const ms=teamMatches().filter(inEq),all=ms.flatMap(m=>stEv(m.events)),us=all.filter(e=>e.team==='us'&&e.type==='shot'),op=all.filter(e=>e.team==='opp'&&e.type==='shot');
   const opOn=ms.flatMap(m=>gkEv(m.events)).filter(e=>e.team==='opp'&&e.type==='shot').filter(isOn),sv=opOn.filter(e=>e.res==='saved').length,lo=all.filter(e=>e.team==='us'&&e.type==='loss').length;
   const ps=TEAM.players.slice().sort(teamSort),lnk=p=>`<button class="lnk" data-act="tp" data-id="${p.id}">${esc(tFull(p))}</button>`;
   const fr=ps.map(p=>({p,st:playerSeason(p.id,ms)})).filter(x=>x.st.mj&&(x.p.poste!=='GB'||x.st.shots.length)).sort((a,b)=>goals(b.st.shots)-goals(a.st.shots))
@@ -2060,7 +2068,7 @@ function vSeason(){
   const gr=ps.map(p=>({p,st:playerSeason(p.id,ms)})).filter(x=>x.st.mj&&(x.p.poste==='GB'||x.st.faced.length))
     .map(({p,st})=>{const o=st.faced.filter(isOn),s=o.filter(e=>e.res==='saved').length;return[esc(p.num),lnk(p),st.mj,o.length,`<strong>${s}</strong>`,pct(s,o.length),st.loss]});
   const mr=ms.map(m=>{const sc=scoreOf(m),a=shotsOf(stEv(m.events),'us'),g=gkStat(m.events,'us');return[esc(fmtDate(m.date)),esc(m.opponent||'–'),`<strong>${sc.us}–${sc.op}</strong>`,pct(goals(a),a.length),pct(g.s,g.t),cnt(m.events,'us','loss')]});
-  return `${teamBanner()}<div class="pane-head"><div><h1>Saison</h1><p class="hint">Cumul de ${plural(ms.length,'match')} enregistré${ms.length>1?'s':''}. Les stats individuelles ne comptent que les actions attribuées à un joueur.</p></div></div>
+  return `${teamBanner()}<div class="pane-head"><div><h1>Saison</h1><p class="hint">Cumul de ${plural(ms.length,'match')} enregistré${ms.length>1?'s':''}. Les stats individuelles ne comptent que les actions attribuées à un joueur.</p></div>${eqSeg('eqf',S.ui.eq,'Tous')}</div>
   <div class="kpis">${kpi('Matchs',ms.length,'')}${kpi('Buts relevés',`<span class="us">${goals(us)}</span><em>–</em><span class="op">${goals(op)}</span>`,'marqués – encaissés')}${kpi('Efficacité au tir',pct(goals(us),us.length),`${goals(us)} buts sur ${us.length} tirs`)}${kpi('% arrêts',pct(sv,opOn.length),`${sv} sur ${opOn.length} tirs cadrés`)}${kpi('Pertes par match',ms.length?(lo/ms.length).toFixed(1).replace('.',','):'–',`${lo} au total`)}</div>
   <div class="card"><h2>Joueurs de champ</h2>${tbl(['N°','Joueur','Matchs','Buts','Tirs','%','7 m','Pertes'],fr,[0,1])}</div>
   <div class="card"><h2>Gardiens</h2>${tbl(['N°','Gardien','Matchs','Tirs cadrés','Arrêts','% arrêts','Pertes'],gr,[0,1])}</div>
@@ -2103,7 +2111,31 @@ function readBackup(files){
 }
 function removeMatchLocal(id){LS.del('hb.m.'+id);delete MC[id];IDX=IDX.filter(x=>x.id!==id);LS.set('hb.idx',IDX);dirty.delete(id);if(DB)col().doc(id).delete().catch(()=>{})}
 function storeImported(m){const nm=normalize(clone(m));nm.teamLinked=true;storeLocal(nm);upsertIdx(nm);if(DB)dirty.add(nm.id);if(S.m&&S.m.id===nm.id)S.m=nm}
+const nameKey=p=>(String(p.nom||'')+'|'+String(p.prenom||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z|]+/g,'');
+// Même joueur créé ailleurs (autre identifiant) : on garde la fiche locale et on rattache les matchs importés à elle
+function linkByName(imp){
+  if(!imp.team||!TEAM.players.length||TEAM.fresh||TEAM.example)return imp;
+  const known=new Set(TEAM.players.map(p=>p.id)),byName=new Map(TEAM.players.map(p=>[nameKey(p),p])),map={},players=[];
+  imp.team.players.forEach(p=>{
+    const loc=!known.has(p.id)&&nameKey(p)!=='|'&&byName.get(nameKey(p));
+    if(!loc){players.push(p);return}
+    map[p.id]=loc.id;
+    const eq=[...new Set([...(loc.equipes||[]),...(p.equipes||[])])];
+    let changed=eq.length!==(loc.equipes||[]).length;loc.equipes=eq;
+    ['num','poste'].forEach(k=>{if(!loc[k]&&p[k]){loc[k]=p[k];changed=true}});
+    if(changed)loc.updatedAt=Date.now();
+  });
+  if(!Object.keys(map).length)return imp;
+  const to=id=>map[id]||id;
+  const matches=imp.matches.map(src=>{const m=clone(src);
+    (m.players||[]).forEach(p=>{p.id=to(p.id)});
+    Object.keys(m.lineup||{}).forEach(k=>{m.lineup[k]=to(m.lineup[k])});
+    (m.events||[]).forEach(e=>{if(e.team==='us'&&e.p)e.p=to(e.p);if(e.gk)e.gk=to(e.gk)});
+    return m});
+  return Object.assign({},imp,{team:Object.assign({},imp.team,{players}),matches});
+}
 function mergeData(imp,res){
+  imp=linkByName(imp);
   if(imp.team){
     if(!TEAM.players.length||TEAM.fresh||TEAM.example){TEAM=Object.assign({kind:'team'},clone(imp.team),{example:false});delete TEAM.fresh;res.addP+=TEAM.players.length}
     else{
@@ -2684,6 +2716,8 @@ document.addEventListener('click',e=>{
     case 'theme':THEME=THEME==='jour'?'nuit':'jour';LS.set('b2t.theme',THEME);applyTheme();renderTop();break;
     case 'newMatch':startNew();break;
     case 'side':m.side=v;touch();renderView();renderHeader();break;
+    case 'eqm':m.equipe=v||'';touch();renderView();break;
+    case 'eqf':u.eq=v||'';u.tsel=null;u.tconf=false;renderView();break;
     case 'pick':u.pick=u.pick===id?null:id;renderView();break;
     case 'slot':{const k=el.dataset.slot;if(u.pick){Object.keys(m.lineup).forEach(s=>{if(m.lineup[s]===u.pick)delete m.lineup[s]});m.lineup[k]=u.pick;if(k==='GB')u.gk=u.pick;u.pick=null;touch()}else if(m.lineup[k]){delete m.lineup[k];touch()}renderView();break}
     case 'clearLineup':m.lineup={};touch();renderView();break;
