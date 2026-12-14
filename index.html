@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Banc2Touche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070A20">
-<meta name="b2t-version" content="2026-12-14-7">
+<meta name="b2t-version" content="2026-12-14-8">
 <meta name="description" content="Outils de banc pour coacher les matchs du Massy Essonne Handball">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-7">
-<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-7">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-8">
+<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-8">
 <title>Banc2Touche</title>
 <style>
-/* Appli installée (version 2026-12-14-7) : mêmes bases que le site, polices embarquées pour le hors-ligne */
+/* Appli installée (version 2026-12-14-8) : mêmes bases que le site, polices embarquées pour le hors-ligne */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#070A20}
 body{margin:0;font:14px system-ui,-apple-system,sans-serif}
@@ -200,6 +200,8 @@ textarea.in{min-height:110px;resize:vertical;line-height:1.45}
 .gside{font:700 .085px var(--body);fill:var(--muted);letter-spacing:.003px}
 .ins li strong{color:var(--ink)}
 .rep-sec{display:flex;flex-direction:column;gap:12px}
+.trends h3{margin:10px 0 2px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.trends h3:first-of-type{margin-top:0}
 .rep-sec>h2.sect{margin:6px 0 0}
 .gkrel-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}
 .gkrel h3{margin:4px 0 6px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
@@ -2021,6 +2023,84 @@ function timeline(m,half){
   m.events.filter(e=>e.clock).sort(avOrder).forEach(e=>{if(e.type==='shot'&&e.res==='goal'){if(e.team==='us')us++;else op++}if(!half||e.half===half)rows.push([esc(e.clock),`<strong>${us}–${op}</strong>`,esc(evText(e,pFirst))])});
   return rows.length?`<div class="card"><div class="card-head"><h2>Déroulé du match<span class="count">${rows.length}</span></h2><button class="btn sm" data-act="go" data-v="video">Modifier les actions</button></div>${tbl(['Temps','Score','Action'],rows,[0,2])}</div>`:'';
 }
+/* ---------- Tendances du match (collectives, sans conseil ni stat individuelle) ---------- */
+const clockMin=e=>{const c=String(e&&e.clock||'').split(':');return c.length===2&&c[0]!==''?(+c[0])+(+c[1])/60:null};
+const ZGRP=[['7M',['7M'],'sur jet de 7 m'],['AIL',['ALG','ALD'],'des ailes'],['ESP',['E12','E56'],'des postes 1/2 et 5/6'],['CEN',['PVT','TRAV'],'au pivot et à la traverse'],['LOIN',['PRES','LOIN'],'de loin (au près, loin)']];
+const HAUT={HG:'haut',HD:'haut',AUD:'haut',LOB:'haut',MG:'mid',MD:'mid',MIL:'mid',CONT:'mid',BG:'bas',BD:'bas',SOUS:'bas',ROUC:'bas'};
+const HAUTL={haut:'en haut',mid:'à mi-hauteur',bas:'en bas'};
+const clk=c=>String(c||'').replace(/^0(\d)/,'$1');
+function unionLen(iv){iv=iv.slice().sort((a,b)=>a[0]-b[0]);let t=0,cur=null;iv.forEach(([a,b])=>{if(!cur||a>cur[1]){if(cur)t+=cur[1]-cur[0];cur=[a,b]}else cur[1]=Math.max(cur[1],b)});if(cur)t+=cur[1]-cur[0];return t}
+const inAny=(v,iv)=>iv.some(([a,b])=>v>=a&&v<b);
+function trends(m,L0){
+  const L=stEv(L0),LG=gkEv(L0),us=shotsOf(L,'us'),op=shotsOf(L,'opp'),usg=shotsOf(LG,'us'),opg=shotsOf(LG,'opp');
+  const G=L.filter(e=>e.type==='shot'&&e.res==='goal').slice().sort(avOrder),gU=G.filter(e=>e.team==='us'),gO=G.filter(e=>e.team==='opp');
+  const sc=[],att=[],def=[],disc=[],n2=(a,t)=>a.filter(e=>e.team===t).length,sct=(a)=>`${n2(a,'us')}-${n2(a,'opp')}`;
+  const clocked=G.length>=6&&G.every(e=>clockMin(e)!=null);
+  // ----- le score -----
+  const h1=G.filter(e=>e.half===1),h2=G.filter(e=>e.half===2);
+  if(h1.length&&h2.length)sc.push(`${sct(h1)} à la mi-temps, ${sct(h2)} sur la 2e mi-temps.`);
+  {let a=0,b=0,max=0,min=0,ch=0,lead=0,run=null,best={us:null,opp:null};
+   G.forEach(e=>{
+     if(!run||run.t!==e.team)run={t:e.team,n:0,from:`${a}-${b}`,c0:e.clock};
+     if(e.team==='us')a++;else b++;run.n++;run.to=`${a}-${b}`;run.c1=e.clock;
+     if(!best[e.team]||run.n>best[e.team].n)best[e.team]=Object.assign({},run);
+     const d=a-b;max=Math.max(max,d);min=Math.min(min,d);const s=Math.sign(d);if(s&&lead&&s!==lead)ch++;if(s)lead=s});
+   if(max>=2||min<=-2)sc.push([max>0?`plus grand écart en notre faveur : +${max}`:'',min<0?`plus grand retard : ${min}`:''].filter(Boolean).join(' · ').replace(/^./,c=>c.toUpperCase())+'.');
+   if(ch>=2)sc.push(`${plural(ch,'changement')} de meneur au score.`);
+   const rt=(r,who)=>`Plus longue série ${who} : ${r.n} buts de suite, de ${r.from} à ${r.to}${clocked&&r.c0&&r.c1?`, entre ${clk(r.c0)} et ${clk(r.c1)}`:''}.`;
+   if(best.us&&best.us.n>=3)sc.push(rt(best.us,'pour nous'));
+   if(best.opp&&best.opp.n>=3)sc.push(rt(best.opp,'de l’adversaire'));}
+  if(clocked){
+    const end=Math.max(...G.map(clockMin)),sl=[];for(let a=0;a<end;a+=10)sl.push([a,Math.min(a+10,Math.ceil(end))]);
+    if(sl.length>=3){const rows=sl.map(([a,b])=>{const x=G.filter(e=>clockMin(e)>=a&&clockMin(e)<b);return{a,b,u:n2(x,'us'),o:n2(x,'opp')}}).filter(r=>r.u+r.o);
+      const by=rows.slice().sort((p,q)=>(q.u-q.o)-(p.u-p.o)),hi=by[0],lo=by[by.length-1];
+      if(hi&&hi.u-hi.o>=2)sc.push(`Meilleure période : entre ${hi.a} et ${hi.b} min, ${hi.u}-${hi.o}.`);
+      if(lo&&lo!==hi&&lo.o-lo.u>=2)sc.push(`Période la plus difficile : entre ${lo.a} et ${lo.b} min, ${lo.u}-${lo.o}.`)}}
+  // ----- attaque -----
+  const per=(a,b,unit)=>a.length>=5&&b.length>=5;
+  const s1=us.filter(e=>e.half===1),s2=us.filter(e=>e.half===2);
+  if(per(s1,s2))att.push(`Réussite au tir : ${pct(goals(s1),s1.length)} en 1re mi-temps, ${pct(goals(s2),s2.length)} en 2e.`);
+  const origin=(gl,all)=>{const z=gl.filter(e=>e.zone);if(z.length<4||z.length<gl.length*.5)return null;
+    const parts=ZGRP.map(([k,zs,l])=>({l,n:z.filter(e=>zs.includes(e.zone)).length,t:all.filter(e=>zs.includes(e.zone)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,3);
+    return parts.map(x=>`${x.n} ${x.l} (${pct(x.n,x.t)} de réussite)`).join(', ')+(z.length<gl.length?` · endroit noté pour ${z.length} buts sur ${gl.length}`:'')};
+  {const o=origin(gU,usg.filter(e=>e.zone));if(o)att.push(`Nos buts : ${o}.`)}
+  const fastU=us.filter(e=>['ca','second','quick'].includes(e.phase));
+  if(us.filter(e=>e.phase&&e.phase!=='seven').length>=6)att.push(`Jeu rapide : ${plural(goals(fastU),'but')} sur ${plural(fastU.length,'tir')}, soit ${pct(goals(fastU),gU.length)} de nos buts.`);
+  {const zr=zoneRows(usg.filter(e=>e.zone!=='7M')).filter(z=>z.t>=4).sort((a,b)=>b.g/b.t-a.g/a.t);
+   if(zr.length>=2){const a=zr[0],b=zr[zr.length-1];if(a.g/a.t-b.g/b.t>=.25)att.push(`Zone la plus réussie : ${ZL[a.z]} (${a.g}/${a.t}) ; la moins réussie : ${ZL[b.z]} (${b.g}/${b.t}).`)}}
+  {const by=countBy(gU.filter(e=>e.p),e=>e.p),v=Object.values(by).sort((a,b)=>b-a);
+   if(v.length>=4&&gU.length>=8){const t3=v.slice(0,3).reduce((a,b)=>a+b,0);att.push(`${v.length} joueurs ont marqué ; les trois plus réalisateurs totalisent ${t3} buts sur ${gU.length} (${pct(t3,gU.length)}).`)}}
+  {const c=gU.filter(e=>HAUT[cz(e)]);if(c.length>=5){const k=countBy(c,e=>HAUT[cz(e)]),top=Object.entries(k).sort((a,b)=>b[1]-a[1])[0];if(top[1]/c.length>=.45)att.push(`Nos buts sont surtout marqués ${HAUTL[top[0]]} : ${top[1]} sur ${c.length} avec la zone du but notée.`)}}
+  {const ds=DEFS.map(d=>{const a=us.filter(e=>e.def===d);return{d,t:a.length,g:goals(a)}}).filter(x=>x.t>=4);if(ds.length>=2)att.push('Réussite selon la défense adverse : '+ds.map(x=>`${x.d} ${pct(x.g,x.t)} (${x.t} tirs)`).join(' ; ')+'.')}
+  {const l1=cnt(L.filter(e=>e.half===1),'us','loss'),l2=cnt(L.filter(e=>e.half===2),'us','loss');if(l1+l2>=4)att.push(`Pertes de balle : ${l1} en 1re mi-temps, ${l2} en 2e.`)}
+  // ----- défense et gardiens -----
+  {const o=origin(gO,opg.filter(e=>e.zone));if(o)def.push(`Buts adverses : ${o.replace(/de réussite/g,'de réussite adverse')}.`)}
+  const fastO=op.filter(e=>['ca','second','quick'].includes(e.phase));
+  if(goals(fastO)>=2)def.push(`${plural(goals(fastO),'but')} encaissé${goals(fastO)>1?'s':''} sur jeu rapide adverse (${pct(goals(fastO),gO.length)} des buts adverses).`);
+  {const o1=op.filter(e=>e.half===1),o2=op.filter(e=>e.half===2);if(per(o1,o2))def.push(`Réussite adverse : ${pct(goals(o1),o1.length)} en 1re mi-temps, ${pct(goals(o2),o2.length)} en 2e.`)}
+  {const a=gkStat(evs(m,1).filter(e=>L0.includes(e)),'us'),b=gkStat(evs(m,2).filter(e=>L0.includes(e)),'us');if(a.t>=5&&b.t>=5)def.push(`Arrêts de nos gardiens : ${pct(a.s,a.t)} en 1re mi-temps, ${pct(b.s,b.t)} en 2e.`)}
+  {const on=opg.filter(isOn),ty=STYPES.map(([k,l])=>{const a=on.filter(e=>stype(e)===k);return{l,t:a.length,s:a.filter(e=>e.res==='saved').length}}).filter(x=>x.t>=3);
+   if(ty.length>=2)def.push('Arrêts selon le type de tir : '+ty.sort((a,b)=>b.s/b.t-a.s/a.t).map(x=>`${x.l.toLowerCase()} ${pct(x.s,x.t)} (${x.s}/${x.t})`).join(' ; ')+'.')}
+  {const c=gO.filter(e=>HAUT[cz(e)]);if(c.length>=5){const k=countBy(c,e=>HAUT[cz(e)]);def.push(`Buts encaissés dans le but : ${['bas','mid','haut'].filter(h=>k[h]).map(h=>`${k[h]} ${HAUTL[h]}`).join(', ')} (${c.length} avec la zone notée).`)}}
+  {const on=opg.filter(isOn),p1=on.filter(e=>poteau(e)==='p1'),p2=on.filter(e=>poteau(e)==='p2');
+   if(p1.length+p2.length>=3)def.push(`Tirs cadrés adverses au 1er poteau : ${goals(p1)} buts sur ${p1.length} ; au 2nd poteau : ${goals(p2)} sur ${p2.length}.`)}
+  {const e2=gO.map(espOf).filter(Boolean);if(e2.length>=4){const top=Object.entries(countBy(e2,x=>x)).sort((a,b)=>b[1]-a[1])[0];if(top[1]>=2)def.push(`Espace le plus touché par l’adversaire : ${top[0]} (${top[1]} buts sur ${e2.length} avec l’espace connu).`)}}
+  // ----- discipline et temps morts -----
+  const ex=t=>L0.filter(e=>e.team===t&&e.type==='excl'),tto=t=>L0.filter(e=>e.team===t&&e.type==='tto');
+  const xu=ex('us'),xo=ex('opp');
+  if(xu.length||xo.length){
+    const win=(a,d)=>a.map(clockMin).filter(v=>v!=null).map(v=>[v,v+d]);
+    if(clocked&&xu.every(e=>clockMin(e)!=null)&&xo.every(e=>clockMin(e)!=null)){
+      const iu=win(xu,2),io=win(xo,2),inf=G.filter(e=>inAny(clockMin(e),iu)&&!inAny(clockMin(e),io)),sup=G.filter(e=>inAny(clockMin(e),io)&&!inAny(clockMin(e),iu));
+      if(xu.length)disc.push(`À 6 contre 7 (${plural(xu.length,'exclusion')}, environ ${Math.round(unionLen(iu))} min) : ${sct(inf)}.`);
+      if(xo.length)disc.push(`À 7 contre 6 (${plural(xo.length,'exclusion')} adverse${xo.length>1?'s':''}, environ ${Math.round(unionLen(io))} min) : ${sct(sup)}.`);
+    }else disc.push(`Exclusions de 2 minutes : ${xu.length} pour nous, ${xo.length} pour l’adversaire.`);
+  }
+  if(clocked)['us','opp'].forEach(t=>{const T=tto(t).filter(e=>clockMin(e)!=null);if(!T.length)return;
+    const bef=G.filter(e=>T.some(x=>clockMin(e)>=clockMin(x)-5&&clockMin(e)<clockMin(x))),aft=G.filter(e=>T.some(x=>clockMin(e)>=clockMin(x)&&clockMin(e)<clockMin(x)+5));
+    if(bef.length+aft.length>=2)disc.push(T.length>1?`${t==='us'?'Nos':'Leurs'} ${T.length} temps morts : ${sct(bef)} au cumul des 5 minutes avant, ${sct(aft)} au cumul des 5 minutes après.`:`${t==='us'?'Notre':'Leur'} temps mort : ${sct(bef)} dans les 5 minutes avant, ${sct(aft)} dans les 5 minutes après.`)});
+  return [['Le score',sc],['Attaque',att],['Défense et gardiens',def],['Discipline et temps morts',disc]].filter(x=>x[1].length);
+}
 // Relevé d'un gardien : tirs cadrés subis par zone de tir, au 1er ou au 2nd poteau, et dans le but
 function gkRel(shots){
   const on=shots.filter(isOn),sv=on.filter(e=>e.res==='saved').length;
@@ -2049,18 +2129,16 @@ function vReport(){
   const zr=ZONES.map(z=>{const a=usg.filter(e=>e.zone===z[0]),b=opg.filter(e=>e.zone===z[0]);if(!a.length&&!b.length)return null;return[z[1],`${goals(a)}/${a.length}`,pct(goals(a),a.length),`${goals(b)}/${b.length}`,pct(goals(b),b.length)]}).filter(Boolean);
   const phr=PH.map(([k,,l])=>{const a=us.filter(e=>e.phase===k),b=op.filter(e=>e.phase===k);if(!a.length&&!b.length)return null;return[l,`${goals(a)}/${a.length}`,pct(goals(a),a.length),`${goals(b)}/${b.length}`,pct(goals(b),b.length)]}).filter(Boolean);
   const dr=DEFS.map(d=>{const a=us.filter(e=>e.def===d),lo=L.filter(e=>e.team==='us'&&e.type==='loss'&&e.def===d).length;if(!a.length&&!lo)return null;return[esc(d),a.length,goals(a),pct(goals(a),a.length),lo]}).filter(Boolean);
-  const er=espRowsTbl(us,op),ins=insights(m,L0,F);
+  const er=espRowsTbl(us,op),tr=trends(m,L0);
   const noXY=n=>n?`<p class="hint">${n} tir${n>1?'s':''} sans zone touchée, non affiché${n>1?'s':''}.</p>`:'';
   const half=id=>{const a=gkStat(evs(m,1),'us',id),b=gkStat(evs(m,2),'us',id),t=gkStat(L0,'us',id);return `${pct(t.s,t.t)} d’arrêts · ${t.s} sur ${t.t} tirs cadrés${u.repPer?'':` · 1re MT ${pct(a.s,a.t)} · 2e MT ${pct(b.s,b.t)}`}`};
   return `${banner()}<div class="pane-head"><div><h1>Rapport de match</h1><p class="hint">${m.opponent?'vs '+esc(m.opponent)+' · ':''}${esc(fmtDate(m.date))} · ${m.events.length} actions relevées</p></div>${perChips('repPer',u.repPer,true)}</div>
   ${APP&&needBackup()?(CLOUD?`<div class="banner"><span>Ce match n’est pas encore sur le serveur du club. Synchronise pour ne rien perdre.</span><button class="btn primary" data-act="openCloud">Synchroniser maintenant</button></div>`:(ghOn()?'':`<div class="banner"><span>Ce match n’est enregistré que sur cet appareil. Range une sauvegarde pour ne rien perdre.</span><button class="btn primary" data-act="bkExport">Sauvegarder maintenant</button></div>`)):''}
-  <div class="card pdfcard"><div class="card-head"><div><h2>Rapport PDF</h2><p class="hint">A4 à télécharger, partager ou imprimer : score, faits du match, tirs, joueurs, gardiens et notes.</p></div><button class="btn primary" data-act="exportPdf" ${m.events.length?'':'disabled'}>Télécharger le PDF</button></div></div>
+  <div class="card pdfcard"><div class="card-head"><div><h2>Rapport PDF</h2><p class="hint">A4 à télécharger, partager ou imprimer : score, tendances du match, tirs, gardiens et notes.</p></div><button class="btn primary" data-act="exportPdf" ${m.events.length?'':'disabled'}>Télécharger le PDF</button></div></div>
   <section class="rep-sec"><h2 class="sect">Le match</h2>
   <div class="kpis sm">${kpi('Score',`${goals(us)} – ${goals(op)}`,'MEHB – adversaire')}${kpi('Réussite au tir',`${pct(goals(us),us.length)} / ${pct(goals(op),op.length)}`,`MEHB ${goals(us)}/${us.length} · adv. ${goals(op)}/${op.length}`)}${kpi('Pertes de balle',`${cnt(L,'us','loss')} / ${cnt(L,'opp','loss')}`,'MEHB / adversaire')}${kpi('Arrêts',`${pct(gU.s,gU.t)} / ${pct(gO.s,gO.t)}`,`nos GB ${gU.s}/${gU.t} · leur GB ${gO.s}/${gO.t}`)}</div>
-  <div class="card"><h2>Faits du match</h2>${ins.length?`<ul class="ins">${ins.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="hint">Pas assez d’actions relevées.</p>'}</div>
+  <div class="card trends"><h2>Tendances</h2>${tr.length?tr.map(([h,items])=>`<h3>${h}</h3><ul class="ins">${items.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`).join(''):'<p class="hint">Pas assez d’actions relevées pour dégager une tendance.</p>'}</div>
   <div class="card"><h2>Par mi-temps</h2>${tbl(['Période','Score','Réussite MEHB','Réussite adv.','Pertes MEHB','Pertes adv.','% arrêts MEHB'],[halfRow(1),halfRow(2),halfRow(0)])}</div></section>
-  <section class="rep-sec"><h2 class="sect">Nos joueurs</h2>
-  ${pr.length?`<div class="card"><div class="card-head"><h2>Joueurs</h2><span class="hint">Triés par buts</span></div>${tbl(['Joueur','Poste','Buts','Tirs','Réussite','7 m','Pertes',...opt.map(o=>o[1])],pr,[0,1])}</div>`:'<p class="hint">Aucune action attribuée à un joueur.</p>'}</section>
   <section class="rep-sec"><h2 class="sect">Nos gardiens</h2>
   <div class="card"><h2>Bilan</h2>${tbl(['Gardien','Tirs cadrés','Arrêts','Buts','% arrêts','1re MT','2e MT'],gr,[0])}</div>
   ${ids.map(id=>gkCard(F(id),half(id),opg.filter(e=>e.gk===id),'opp','gk')).join('')}
@@ -2577,8 +2655,8 @@ function buildMatchPdf(JS,m){
   y+=23;
   const halfRow=h=>{const E0=evs(m,h),E=stEv(E0),a=shotsOf(E,'us'),b=shotsOf(E,'opp'),g=gkStat(E0,'us'),g2=gkStat(E0,'opp');return[h?HALFL[h]:{b:'Match complet'},`${goals(a)} – ${goals(b)}`,pct(goals(a),a.length),pct(goals(b),b.length),cnt(E,'us','loss'),cnt(E,'opp','loss'),pct(g.s,g.t),pct(g2.s,g2.t)]};
   y+=table(M,y,[34,20,20,20,24,22,24,22],['Période','Score','Tir MEHB','Tir adv.','Pertes MEHB','Pertes adv.','Arrêts MEHB','Arrêts adv.'],[halfRow(1),halfRow(2),halfRow(0)])+6;
-  const facts=insights(m,L0,pFirst);
-  if(facts.length){need(8+facts.length*5);label('Faits du match',M,y+2);y+=5;facts.forEach(t=>{const ls=doc.splitTextToSize(pdfT('• '+t),CW);need(ls.length*4.2+1.5);F('normal',9,PCOL.ink);doc.text(ls,M,y+3);y+=ls.length*4.2+1.2});y+=5}
+  const tr=trends(m,L0);
+  if(tr.length){section('Tendances du match',null,30);tr.forEach(([h,items])=>{need(12);label(h,M,y+2);y+=5;items.forEach(t=>{const ls=doc.splitTextToSize(pdfT('• '+t),CW);need(ls.length*4.2+1.5);F('normal',9,PCOL.ink);doc.text(ls,M,y+3);y+=ls.length*4.2+1.2});y+=3});y+=3}
   // ----- attaque et défense -----
   const zoneMarks=(a,team)=>{const by={};a.forEach(e=>{if(!e.zone||!ZPOS[e.zone])return;const z=by[e.zone]||(by[e.zone]={t:0,g:0});z.t++;if(e.res==='goal')z.g++});return Object.entries(by).map(([k,z])=>{const r=z.g/z.t,[zx,zy]=ZPOS[k];return{x:zx,y:zy,r:1.25,col:cmix(PCOL.good,PCOL.bad,team==='us'?r:1-r),t1:`${Math.round(r*100)} %`,t2:`${k==='7M'?'7 m ':''}${z.g}/${z.t}`,k}})};
   const phaseRows=a=>PH.map(([k,,l])=>{const x=a.filter(e=>e.phase===k);return x.length?[l,`${goals(x)}/${x.length}`,pct(goals(x),x.length)]:null}).filter(Boolean);
@@ -2594,8 +2672,6 @@ function buildMatchPdf(JS,m){
     y=Math.max(y0+ch+12,yy+5);
   }
   shotBlock('Attaque MEHB',us,'us',usg);
-  const pr=playerRows(m,L).filter(r=>r.t||r.loss||r.excl).sort((a,b)=>b.g-a.g||b.t-a.t);
-  if(pr.length){need(tableH(Math.min(pr.length,4))+8);label('Joueurs (triés par buts)',M,y+2);y+=4;flowTable(M,[52,22,20,20,20,18,18,16],['Joueur','Poste','Buts','Tirs','%','7 m','Pertes','2 min'],pr.slice(0,16).map(r=>[{b:pFirst(r.p.id)},posteOf(r.p),{b:r.g},r.t,pct(r.g,r.t),r.t7?`${r.g7}/${r.t7}`:'–',r.loss,r.excl]),[0,1]);y+=5}
   const dr=DEFS.map(d=>{const a=us.filter(e=>e.def===d),lo=L.filter(e=>e.team==='us'&&e.type==='loss'&&e.def===d).length;return a.length||lo?[d,a.length,{b:goals(a)},pct(goals(a),a.length),lo]:null}).filter(Boolean);
   if(dr.length){need(tableH(dr.length)+8);label('Contre chaque défense adverse',M,y+2);y+=4;y+=table(M,y,[70,28,28,30,30],['Défense','Tirs','Buts','%','Pertes'],dr)+5}
   shotBlock('Défense · tirs adverses',op,'opp',opg);
