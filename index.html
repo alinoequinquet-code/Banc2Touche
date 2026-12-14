@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Banc2Touche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070A20">
-<meta name="b2t-version" content="2026-12-14-3">
+<meta name="b2t-version" content="2026-12-14-4">
 <meta name="description" content="Outils de banc pour coacher les matchs du Massy Essonne Handball">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-3">
-<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-3">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-4">
+<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-4">
 <title>Banc2Touche</title>
 <style>
-/* Appli installée (version 2026-12-14-3) : mêmes bases que le site, polices embarquées pour le hors-ligne */
+/* Appli installée (version 2026-12-14-4) : mêmes bases que le site, polices embarquées pour le hors-ligne */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#070A20}
 body{margin:0;font:14px system-ui,-apple-system,sans-serif}
@@ -1039,6 +1039,7 @@ function saveUI(){LS.set('hb.ui',{mode:S.mode,tview:S.tview,tp:S.tp,view:S.view,
 function goView(v){
   const before=phaseOf(S.view);if(phaseOf(v)==='apres'&&before!=='apres')maybeSnap('fin de match');S.mode='match';S.view=v;S.lastV[phaseOf(v)]=v;S.ui.confirmDel=null;
   if(v==='bilan')S.ui.bilPer=S.ui.half;
+  if(before==='pendant'&&phaseOf(v)!=='pendant')ghPlan(1000);
   saveUI();renderRail();if(phaseOf(v)!==before)renderHeader();renderView();$('#main').scrollTop=0;
 }
 function defaultGK(){const m=S.m;if(m.lineup.GB&&pById(m.lineup.GB))return m.lineup.GB;const g=gks()[0];return g?g.id:''}
@@ -2099,7 +2100,7 @@ const CLOUD=!!window.B2T_CLOUD;
 const BKM=Object.assign({device:'',lastExport:0,lastChange:0,lastSnap:0,delM:{}},LS.get('hb.bk',{})||{});
 function saveBKM(){LS.set('hb.bk',BKM)}
 const needBackup=()=>BKM.lastChange>BKM.lastExport;
-function markChange(){const was=needBackup();BKM.lastChange=Date.now();saveBKM();if(APP&&!was)renderTop()}
+function markChange(){const was=needBackup();BKM.lastChange=Date.now();saveBKM();if(APP&&!was)renderTop();if(!SYNCB.merging)ghPlan()}
 function relTime(ts){if(!ts)return 'jamais';const d=(Date.now()-ts)/60000;if(d<1.5)return 'à l’instant';if(d<60)return `il y a ${Math.round(d)} min`;if(d<60*20)return `il y a ${Math.round(d/60)} h`;return 'le '+new Date(ts).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+hhmm(ts)}
 const clone=o=>JSON.parse(JSON.stringify(o));
 const fmtStamp=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+hhmm(d.getTime())};
@@ -2248,7 +2249,7 @@ function vBackup(){
   const u=S.ui,ms=realMatches(),np=TEAM.example?0:TEAM.players.length,imp=u.imp,need=needBackup();
   if(u.snaps==null&&!u.snapsLoading){u.snapsLoading=true;snapList().then(l=>{u.snaps=l||[];u.snapsOk=!!l;u.snapsLoading=false;const el=$('#snapbox');if(el)el.innerHTML=snapHTML()})}
   const status=BKM.lastExport?`Dernière sauvegarde ${relTime(BKM.lastExport)}.`:'Aucune sauvegarde enregistrée depuis cet appareil.';
-  return `<div class="pane-head"><div><h1>Sauvegarde</h1><p class="hint">${CLOUD?'Synchronise avec le serveur du club après chaque match. Le fichier de sauvegarde reste possible en secours.':APP?'Dans l’appli, les données ne sont que sur cet iPad. Range une sauvegarde dans iCloud Drive après chaque match.':'Sur ce site, tes données sont enregistrées dans ton compte. La sauvegarde sert à les passer dans l’appli de l’iPad.'}</p></div></div>
+  return `<div class="pane-head"><div><h1>Sauvegarde</h1><p class="hint">${CLOUD?'Synchronise avec le serveur du club après chaque match. Le fichier de sauvegarde reste possible en secours.':ghOn()?'La synchronisation est automatique. Le fichier de sauvegarde reste possible en secours.':APP?'Dans l’appli, les données ne sont que sur cet iPad. Range une sauvegarde dans iCloud Drive après chaque match.':'Sur ce site, tes données sont enregistrées dans ton compte. La sauvegarde sert à les passer dans l’appli de l’iPad.'}</p></div></div>
   <div class="bkgrid">
     <div class="card"><h2>Cet appareil</h2>
       <label class="f" for="bk-dev">Nom de l’appareil<input id="bk-dev" class="in" data-bkm="device" value="${esc(BKM.device)}" placeholder="Ex. iPad de Nino" autocomplete="off"></label>
@@ -2256,6 +2257,7 @@ function vBackup(){
       <div class="row"><button class="btn primary" data-act="bkExport" ${np||ms.length?'':'disabled'}>Enregistrer une sauvegarde</button></div>
       <p class="hint">Un fichier .json avec ${plural(np,'fiche')} joueur et ${plural(ms.length,'match')}, nommé avec le nom de l’appareil, la date et l’heure.</p>
     </div>
+    ${ghCard()}
     ${CLOUD?`<div class="card"><h2>Serveur du club</h2>
       <div class="bkstate ${BKM.lastCloud?'':'need'}"><b>${BKM.lastCloud?'Synchronisé avec le serveur':'Jamais synchronisé'}</b><span>${BKM.lastCloud?`Dernière synchronisation ${relTime(BKM.lastCloud)}.`:'Les données ne sont pas encore sur le serveur du club.'}</span></div>
       <div class="row"><button class="btn primary" data-act="openCloud">Synchroniser avec le serveur</button></div>
@@ -2446,6 +2448,87 @@ const TVIEWS={team:vTeam,profile:vProfile,season:vSeason,backup:vBackup};
 const TEAM_NAV=[['team','Joueurs'],['season','Saison'],['backup','Sauvegarde']];
 
 const VIEWS={gkin:vGkIn,cage:vCage,match:vMatch,compo:vCompo,scout:vScout,stats:vStats,gk:vGK,notes:vNotes,tactic:vTactic,bilan:vBilan,report:vReport,history:vHistory};
+/* ---------- Synchronisation automatique par un dépôt GitHub privé ---------- */
+const GH_FILE='banc2touche.json',GH_KEY='b2t.ghsync',SYNCB={busy:false,merging:false,timer:null,err:'',sha:null,fp:null};
+const ghCfg=()=>LS.get(GH_KEY,null);
+const ghOn=()=>{const c=ghCfg();return !CLOUD&&!!(c&&c.repo&&c.token)};
+function syncData(){const d=backupData();d.matches=d.matches.filter(m=>m.opponent||m.events.length||m.players.length||m.notes.length);return d}
+function stable(v){if(Array.isArray(v))return '['+v.map(stable).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).filter(k=>v[k]!==undefined&&k!=='teamLinked').sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';return JSON.stringify(v)}
+function fingerprint(d){const byId=(a,b)=>String(a.id).localeCompare(String(b.id)),t=d.team||{};return stable({p:(t.players||[]).slice().sort(byId),r:t.removed||{},m:(d.matches||[]).slice().sort(byId),x:d.deletedMatches||{}})}
+const b64=s=>{const u=new TextEncoder().encode(s);let bin='';for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(bin)};
+async function gh(path,o){
+  o=o||{};const c=ghCfg();
+  const r=await fetch('https://api.github.com/repos/'+c.repo+path,{method:o.method||'GET',cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:o.raw?'application/vnd.github.raw+json':'application/vnd.github+json'},body:o.body?JSON.stringify(o.body):undefined});
+  if(r.status===404&&o.allow404)return null;
+  if(!r.ok){const e=new Error(r.status===401?'Clé refusée ou expirée':r.status===403?'Accès refusé : il faut le droit « Contents : Read and write »':r.status===404?'Dépôt introuvable avec cette clé':'GitHub a répondu '+r.status);e.status=r.status;throw e}
+  return o.raw?r.text():r.json();
+}
+function ghPlan(ms){if(!ghOn())return;clearTimeout(SYNCB.timer);SYNCB.timer=setTimeout(()=>ghSync(false),ms==null?15000:ms)}
+async function ghSync(manual){
+  if(!ghOn()||SYNCB.busy||TEAM.example)return;
+  clearTimeout(SYNCB.timer);
+  if(!manual){
+    if(S.mode==='match'&&phaseOf(S.view)==='pendant')return; // jamais pendant le match
+    const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){ghPlan(10000);return}
+  }
+  SYNCB.busy=true;ghShow();
+  try{
+    const info=await gh('');if(!info.private)throw new Error('Ce dépôt est public : synchronisation refusée');
+    for(let i=0;;i++){
+      const f=await gh('/contents/'+GH_FILE,{allow404:true});
+      if(f&&f.sha===SYNCB.sha&&fingerprint(syncData())===SYNCB.fp)break;
+      let remote=null;
+      if(f){remote=JSON.parse(await gh('/git/blobs/'+f.sha,{raw:true}));if(!remote||remote.app!=='banc2touche')throw new Error('Le fichier du dépôt est illisible')}
+      if(remote&&fingerprint(remote)!==fingerprint(syncData())){
+        const before=fingerprint(syncData());
+        if(Date.now()-BKM.lastSnap>6*3600e3)await takeSnap('avant synchro');
+        const team=remote.team&&Array.isArray(remote.team.players)?remote.team:null,matches=(remote.matches||[]).filter(m=>m&&m.id&&!m.example);
+        SYNCB.merging=true;
+        try{mergeData({team,matches,deletedMatches:remote.deletedMatches||{}},{addP:0,updP:0,addM:0,updM:0,delM:0})}finally{SYNCB.merging=false}
+        if(fingerprint(syncData())!==before){settleCurrent();S.ui.snaps=null;saveUI();renderAll()}
+      }
+      const mine=syncData(),fp=fingerprint(mine);
+      if(remote&&fingerprint(remote)===fp){SYNCB.sha=f.sha;SYNCB.fp=fp;break}
+      if(!remote&&!(mine.team&&mine.team.players.length)&&!mine.matches.length)break;
+      try{
+        const res=await gh('/contents/'+GH_FILE,{method:'PUT',body:{message:'Synchronisation '+(BKM.device||''),content:b64(JSON.stringify(mine)),sha:f?f.sha:undefined}});
+        SYNCB.sha=res.content.sha;SYNCB.fp=fp;break;
+      }catch(e){if((e.status!==409&&e.status!==422)||i>=3)throw e} // l’autre appareil a écrit entre-temps : on recommence
+    }
+    SYNCB.err='';SYNCB.busy=false;markCloudSaved();
+    if(SYNCB.fp&&fingerprint(syncData())!==SYNCB.fp)ghPlan();
+    if(manual)toast('Synchronisé');
+  }catch(e){
+    const msg=e instanceof TypeError?'Pas de réseau : nouvel essai automatique':e.message;
+    if(manual||(e.status&&msg!==SYNCB.err))toast(msg);
+    SYNCB.err=msg;
+  }finally{SYNCB.busy=false;ghShow()}
+}
+function ghCard(){
+  if(CLOUD)return '';
+  const c=ghCfg()||{};
+  return `<div class="card" id="gh-card"><h2>Synchronisation iPad ↔ Mac</h2>${ghOn()
+    ?`<div class="bkstate ${SYNCB.err?'need':''}"><b>${SYNCB.busy?'Synchronisation…':SYNCB.err?esc(SYNCB.err):'Activée'}</b><span>${BKM.lastCloud?'Dernière synchronisation '+relTime(BKM.lastCloud)+'.':'Pas encore synchronisé.'}</span></div>
+      <div class="row"><button class="btn primary" data-act="ghSync" ${SYNCB.busy?'disabled':''}>Synchroniser maintenant</button><button class="btn ghost" data-act="ghOff">Désactiver sur cet appareil</button></div>
+      <p class="hint">Automatique à l’ouverture, après chaque modification et toutes les 3 minutes, sauf pendant le match.</p>`
+    :`<p class="hint">Tes données passent par un dépôt GitHub <strong>privé</strong> qui t’appartient. À régler une fois sur chaque appareil.</p>
+      <label class="f" for="gh-repo">Dépôt privé<input id="gh-repo" class="in" value="${esc(c.repo||'')}" placeholder="pseudo/banc2touche-data" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label class="f" for="gh-token">Clé d’accès GitHub<input id="gh-token" type="password" class="in" autocomplete="off"></label>
+      <div class="row"><button class="btn primary" data-act="ghSetup">Activer</button></div>`}</div>`;
+}
+function ghShow(){const el=$('#gh-card');if(el&&!(el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'))el.outerHTML=ghCard()}
+function ghSetup(){
+  const repo=($('#gh-repo').value||'').trim().replace(/^https:\/\/github\.com\//,'').replace(/(\.git)?\/?$/,''),token=($('#gh-token').value||'').trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){toast('Indique le dépôt (pseudo/nom) et la clé.');return}
+  LS.set(GH_KEY,{repo,token});SYNCB.sha=SYNCB.fp=null;SYNCB.err='';if(document.activeElement)document.activeElement.blur();ghShow();ghSync(true);
+}
+function ghStart(){
+  ghPlan(800);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')ghPlan(300);else if(ghOn())ghSync(false)});
+  window.addEventListener('online',()=>ghPlan(500));
+  setInterval(()=>{if(document.visibilityState==='visible')ghSync(false)},180000);
+}
+
 function renderView(){
   const v=$('#view');
   document.body.classList.toggle('fit',S.mode==='match'&&phaseOf(S.view)==='pendant'&&!['bilan','cage','gk'].includes(S.view));
@@ -2711,6 +2794,9 @@ document.addEventListener('click',e=>{
     case 'tdel':removeTeamPlayers([id]);break;
     case 'talt':{const p=tById(S.tp);if(!p||TEAM.example||v===p.poste)break;const a=alts(p);p.postes2=a.includes(v)?a.filter(c=>c!==v):a.concat(v).sort((x,y)=>POSTE_ORDER[x]-POSTE_ORDER[y]);p.updatedAt=Date.now();touchTeam();syncSnap(p);renderView();break}
     case 'bkExport':exportBackup();break;
+    case 'ghSetup':ghSetup();break;
+    case 'ghSync':ghSync(true);break;
+    case 'ghOff':LS.del(GH_KEY);clearTimeout(SYNCB.timer);SYNCB.err='';ghShow();break;
     case 'bkApply':applyBackup(v);break;
     case 'goBackup':S.mode='team';S.tview='backup';u.snaps=null;saveUI();renderAll();$('#main').scrollTop=0;break;
     case 'snapNow':takeSnap('manuelle').then(ok=>{u.snaps=null;renderView();toast(ok?'Copie faite sur cet appareil':'Copie impossible sur cet appareil')});break;
@@ -2848,6 +2934,7 @@ function start(){
   renderAll();
   maybeSnap('ouverture',6*3600e3);
   initCloud();
+  ghStart();
   window.B2T={backupData,applyCloud,markCloudSaved,api,device:()=>BKM.device||'',user:()=>SESSION?SESSION.user:null,counts:()=>({players:TEAM.example?0:TEAM.players.length,matches:realMatches().length})};
 }
 // Avec les comptes : l'appli ne démarre qu'une fois connecté, puis la session reste sur l'appareil (utilisable sans réseau)
