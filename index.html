@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Banc2Touche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070A20">
-<meta name="b2t-version" content="2026-12-14-4">
+<meta name="b2t-version" content="2026-12-14-5">
 <meta name="description" content="Outils de banc pour coacher les matchs du Massy Essonne Handball">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-4">
-<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-4">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-5">
+<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-5">
 <title>Banc2Touche</title>
 <style>
-/* Appli installée (version 2026-12-14-4) : mêmes bases que le site, polices embarquées pour le hors-ligne */
+/* Appli installée (version 2026-12-14-5) : mêmes bases que le site, polices embarquées pour le hors-ligne */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#070A20}
 body{margin:0;font:14px system-ui,-apple-system,sans-serif}
@@ -503,6 +503,9 @@ h2.sect{margin-top:8px;padding-top:14px;border-top:2px solid var(--line)}
 .gki .step.done{background:var(--good);color:#fff}
 .gk-pick{display:flex;gap:6px;flex-wrap:wrap}
 .gk-pick .ptile{min-width:104px;min-height:48px}
+.field-pick{flex:1 0 100%;min-width:0;display:flex;gap:6px;align-items:center;overflow-x:auto}
+.field-pick .lab{flex:none;line-height:1.2}
+.field-pick .ptile{flex:1 0 62px;min-height:52px}
 .gk-opp{font-weight:700;color:var(--muted)}
 .gki-tally{margin-left:auto;display:flex;align-items:center;gap:10px}
 .gki-tally b{font:800 condensed 34px/1 var(--display);color:var(--ink)}
@@ -1026,7 +1029,7 @@ const PHASES=[
   ['pendant','Pendant','Pendant le match',[['gkin','Gardiens'],['stats','Stats'],['notes','Notes'],'Mi-temps',['bilan','Bilan'],['gk','Bilan GB'],['cage','Cage'],['tactic','Tactique']]],
   ['apres','Après','Après le match',[['report','Rapport'],['history','Historique']]]];
 const phaseOf=v=>(PHASES.find(p=>p[3].some(it=>Array.isArray(it)&&it[0]===v))||PHASES[1])[0];
-const UI0={gkTeam:'opp',gkXy:null,gkZone:null,gkCage:null,gkSeven:false,gkView:'shooter',act:null,autoPoss:true,esp:null,czBy:'zone',czEsp:'',bilBy:'zone',czSide:'opp',czZone:'',czPer:0,czView:'gk',czGk:'',autoSwap:true,half:1,team:'us',p:null,zone:null,xy:null,cage:null,phase:'placed',oppDef:'0-6',gk:'',pick:null,gkSide:'us',gkSel:'',gkPer:0,noteTag:'',noteFilter:'',noteDraft:'',noteMin:'',bilPer:1,repPer:0,confirmDel:null,tdel:null,tsel:null,tconf:false};
+const UI0={gkTeam:'opp',gkXy:null,gkZone:null,gkCage:null,gkSeven:false,gkView:'shooter',act:null,autoPoss:true,esp:null,czBy:'zone',czEsp:'',bilBy:'zone',czSide:'opp',czZone:'',czPer:0,czView:'gk',czGk:'',gkP:null,by:null,autoSwap:true,half:1,team:'us',p:null,zone:null,xy:null,cage:null,phase:'placed',oppDef:'0-6',gk:'',pick:null,gkSide:'us',gkSel:'',gkPer:0,noteTag:'',noteFilter:'',noteDraft:'',noteMin:'',bilPer:1,repPer:0,confirmDel:null,tdel:null,tsel:null,tconf:false};
 const S={m:null,mode:'match',tview:'team',tp:null,view:'gkin',lastV:{avant:'match',pendant:'gkin',apres:'report'},ui:Object.assign({},UI0),tac:null,sync:'local'};
 const MC={};               // copies des matchs en mémoire
 let IDX=LS.get('hb.idx',[]); if(!Array.isArray(IDX))IDX=[];
@@ -1182,7 +1185,7 @@ function zoneRows(arr){const o={};arr.forEach(e=>{if(!e.zone)return;const z=o[e.
 function playerRows(m,L){
   return m.players.slice().sort(numSort).map(p=>{
     const mine=L.filter(e=>e.team==='us'&&e.p===p.id),sh=mine.filter(e=>e.type==='shot'),s7=sh.filter(e=>e.phase==='seven');
-    return{p,t:sh.length,g:goals(sh),t7:s7.length,g7:goals(s7),ast:mine.filter(e=>e.type==='ast').length,excl:mine.filter(e=>e.type==='excl').length,warn:mine.filter(e=>e.type==='warn').length,loss:mine.filter(e=>e.type==='loss').length,rec:mine.filter(e=>e.type==='rec').length};
+    return{p,t:sh.length,g:goals(sh),t7:s7.length,g7:goals(s7),ast:mine.filter(e=>e.type==='ast').length,excl:mine.filter(e=>e.type==='excl').length,warn:mine.filter(e=>e.type==='warn').length,loss:mine.filter(e=>e.type==='loss').length,rec:mine.filter(e=>e.type==='rec').length+L.filter(e=>e.type==='loss'&&e.by===p.id).length,blk:L.filter(e=>e.type==='shot'&&e.by===p.id).length};
   });
 }
 function oppNums(){
@@ -1192,7 +1195,7 @@ function oppNums(){
 function evText(e){
   const who=e.team==='us'?(e.p?pLab(e.p):(e.off?'Notre banc':'Nous')):(e.p?'Adv. n°'+e.p:(e.off?'Banc adverse':'Adversaire'));
   const what=e.type==='shot'?RTXT[e.res]:(e.team==='opp'&&e.type==='loss'?'Perte adverse':TYPEL[e.type]);
-  const b=[what,who];if(e.zone)b.push((ZL[e.zone]||e.zone).toLowerCase());if(e.esp)b.push('espace '+e.esp);if(cz(e))b.push(GZL[cz(e)].toLowerCase());if(e.phase&&e.phase!=='placed'&&e.type==='shot'&&!(e.phase==='seven'&&e.zone==='7M'))b.push(PHS[e.phase]);
+  const b=[what,who];if(e.by)b.push((e.type==='loss'?'récupéré par ':'contré par ')+pLab(e.by));if(e.zone)b.push((ZL[e.zone]||e.zone).toLowerCase());if(e.esp)b.push('espace '+e.esp);if(cz(e))b.push(GZL[cz(e)].toLowerCase());if(e.phase&&e.phase!=='placed'&&e.type==='shot'&&!(e.phase==='seven'&&e.zone==='7M'))b.push(PHS[e.phase]);
   return b.join(' · ');
 }
 function insights(m,L){
@@ -1257,8 +1260,9 @@ function commit(type,res){
     if(u.team==='opp')e.gk=u.gk||null;
   }
   if(u.team==='us')e.def=u.oppDef;
+  else if((type==='loss'||res==='blocked')&&u.by&&pById(u.by))e.by=u.by;
   m.events.push(e);touch();
-  u.p=null;u.zone=null;u.xy=null;u.cage=null;u.esp=null;u.phase='placed';u.act=null;
+  u.p=null;u.by=null;u.zone=null;u.xy=null;u.cage=null;u.esp=null;u.phase='placed';u.act=null;
   const swap=u.autoPoss&&(type==='loss'||res==='goal');
   if(swap)u.team=u.team==='us'?'opp':'us';
   renderView();renderHeader();
@@ -1271,8 +1275,9 @@ function commitGk(res){
   else Object.assign(e,{zone:u.gkZone,x:u.gkXy?u.gkXy.x:null,y:u.gkXy?u.gkXy.y:null,phase:null});
   e.cage=res==='goal'||res==='saved'?(u.gkCage||null):null;
   if(team==='opp')e.gk=u.gk||null;
+  else if(u.gkP&&pById(u.gkP))e.p=u.gkP;
   m.events.push(e);touch();
-  u.gkXy=null;u.gkZone=null;u.gkCage=null;u.gkSeven=false;
+  u.gkP=null;u.gkXy=null;u.gkZone=null;u.gkCage=null;u.gkSeven=false;
   renderView();renderHeader();
   toast(evText(e),{label:'Annuler',fn:()=>removeEv(e.id)});
 }
@@ -1516,6 +1521,7 @@ function vScout(){
 const PH_LIVE=[['placed','Attaque placée'],['ca','Contre-attaque'],['second','Montée de balle'],['quick','Engagement rapide'],['seven','7 m']];
 const ACTS=[['goal','But'],['saved','Arrêté'],['miss','Hors cadre'],['post','Poteau'],['blocked','Contré'],['loss','Perte de balle']];
 const photoOf=id=>{const t=tById(id);return t&&t.photo?t.photo:''};
+function ourTile(p,act,sel){const ph=photoOf(p.id);return `<button class="ptile ${p.pos==='GB'?'gk':''} ${p.num?'':'nonum'}" data-act="${act}" data-id="${p.id}" aria-pressed="${sel===p.id}"><b>${ph?`<img class="pav" src="${ph}" alt="">`:''}${esc(ptag(p))}</b><span>${esc(p.prenom||p.name)}</span></button>`}
 function vStats(){
   const m=S.m,u=S.ui,us=u.team==='us',sc=scoreOf(m);
   if(!u.gk||!pById(u.gk))u.gk=defaultGK();
@@ -1523,12 +1529,14 @@ function vStats(){
   const labels=zoneShapes(u.zone,true);
   const mk=u.xy?`<circle class="mk" cx="${u.xy.x}" cy="${u.xy.y}" r=".55"/>`:'';
   const actL=u.act?(loss?'Perte de balle':RTXT[u.act]):null;
-  const recap=[actL,us&&u.p&&pById(u.p)?pLab(u.p):(!us&&u.gk&&pById(u.gk)&&!loss?'face à '+pLab(u.gk):null),seven?'Jet de 7 m':null,u.esp&&!seven?'espace '+u.esp:null,u.phase!=='placed'&&!seven&&!loss?PHS[u.phase].toLowerCase():null].filter(Boolean);
+  const def=!us&&(u.act==='blocked'||loss);
+  const recap=[actL,us&&u.p&&pById(u.p)?pLab(u.p):def?(u.by&&pById(u.by)?(loss?'récupéré par ':'contré par ')+pLab(u.by):null):(!us&&u.gk&&pById(u.gk)?'face à '+pLab(u.gk):null),seven?'Jet de 7 m':null,u.esp&&!seven?'espace '+u.esp:null,u.phase!=='placed'&&!seven&&!loss?PHS[u.phase].toLowerCase():null].filter(Boolean);
   const stv=m.events.filter(e=>!isGkEv(e)),feed=stv.slice(-6).reverse();
   const teamName=us?'Nous':'Adversaire';
   const av=id=>{const ph=photoOf(id);return ph?`<img class="pav" src="${ph}" alt="">`:''};
   const tiles=us
     ?(m.players.length?`<div class="ptiles">${m.players.slice().sort(numSort).map(p=>`<button class="ptile ${p.pos==='GB'?'gk':''} ${p.num?'':'nonum'}" data-act="selP" data-id="${p.id}" aria-pressed="${u.p===p.id}"><b>${av(p.id)}${esc(ptag(p))}</b><span>${esc(p.name)}</span></button>`).join('')}</div>`:'<p class="hint">Sélectionne des joueurs dans Compo pour attribuer les actions.</p>')
+    :def?(m.players.length?`<div class="ptiles">${m.players.slice().sort(numSort).map(p=>ourTile(p,'selBy',u.by)).join('')}</div>`:'<p class="hint">Sélectionne des joueurs dans Compo pour attribuer les actions.</p>')
     :(gks().length?`<div class="ptiles">${gks().map(p=>`<button class="ptile gk ${p.num?'':'nonum'}" data-act="selGk" data-id="${p.id}" aria-pressed="${u.gk===p.id}"><b>${av(p.id)}${esc(ptag(p))}</b><span>${esc(p.name)}</span></button>`).join('')}</div>`:'<p class="hint">Aucun gardien sélectionné pour ce match.</p>');
   return `${banner()}<div class="lv ${us?'':'is-opp'}">
   <section class="card lv-team">
@@ -1541,7 +1549,7 @@ function vStats(){
     <div class="acts">${ACTS.map(([k,l])=>`<button class="act ${k}" data-act="pickAct" data-v="${k}" aria-pressed="${u.act===k}">${l}</button>`).join('')}</div>
     <div class="phchips" role="group" aria-label="Phase de jeu">${PH_LIVE.map(([k,l])=>`<button class="chip" data-act="phase" data-v="${k}" aria-pressed="${u.phase===k}" ${loss&&k==='seven'?'disabled':''}>${l}</button>`).join('')}</div>
   </section>
-  <section class="card lv-players"><div class="card-head"><h2><span class="step">2</span>${us?'Joueur':'Notre gardien'}</h2><span class="hint">${us?'Facultatif':'Face au tir'}</span></div>${tiles}</section>
+  <section class="card lv-players"><div class="card-head"><h2><span class="step">2</span>${us?'Joueur':def?'Notre joueur':'Notre gardien'}</h2><span class="hint">${us?'Facultatif':def?(loss?'Qui récupère ?':'Qui contre ?'):'Face au tir'}</span></div>${tiles}</section>
   <section class="card lv-where"><div class="card-head"><h2><span class="step">3</span>Espace</h2><span class="hint">Facultatif · vu du tireur</span></div>
     <div class="espline ${seven||loss?'off':''}" role="group" aria-label="Espace de tir entre les défenseurs, vu du tireur">${ESP.map((k,i)=>`<button data-act="esp" data-v="${k}" aria-pressed="${u.esp===k}" ${seven||loss?'disabled':''}>${k}</button>${i<6?`<i aria-hidden="true">${i+1}</i>`:''}`).join('')}</div>
     <div class="esp6m"><span>défenseurs 1 à 6 · zone des 6 m</span></div>
@@ -1610,16 +1618,18 @@ function vGkIn(){
   const labels=zoneShapes(u.gkSeven?null:u.gkZone,true);
   const mk=u.gkXy?`<circle class="mk ball" cx="${u.gkXy.x}" cy="${u.gkXy.y}" r=".42"/>`:'';
   const s1=u.gkSeven||!!u.gkXy,s2=!!u.gkCage;
-  const recap=[u.gkSeven?'Jet de 7 m':(u.gkZone?ZL[u.gkZone]:null),u.gkCage?GZL[u.gkCage].toLowerCase()+' (vue du tireur)':null].filter(Boolean);
+  const recap=[!opp&&u.gkP&&pById(u.gkP)?pLab(u.gkP):null,u.gkSeven?'Jet de 7 m':(u.gkZone?ZL[u.gkZone]:null),u.gkCage?GZL[u.gkCage].toLowerCase()+' (vue du tireur)':null].filter(Boolean);
   const feed=m.events.filter(isGkEv).slice(-3).reverse();
   const av=id=>{const ph=photoOf(id);return ph?`<img class="pav" src="${ph}" alt="">`:''};
   const gkPick=opp?(gks().length?`<div class="gk-pick">${gks().map(p=>`<button class="ptile gk" data-act="selGk" data-id="${p.id}" aria-pressed="${u.gk===p.id}"><b>${av(p.id)}${esc(ptag(p))}</b><span>${esc(p.name)}</span></button>`).join('')}</div>`:'<span class="hint">Aucun gardien sélectionné pour ce match (onglet Compo).</span>'):`<span class="gk-opp">Gardien adverse${m.scout.gkNum?' n°'+esc(m.scout.gkNum):''}</span>`;
+  const shooterPick=opp?'':(m.players.length?`<div class="field-pick" role="group" aria-label="Notre tireur"><span class="lab">Tireur<br><small>facultatif</small></span>${m.players.slice().sort(numSort).map(p=>ourTile(p,'selGkP',u.gkP)).join('')}</div>`:'<div class="field-pick"><span class="hint">Sélectionne des joueurs dans Compo pour noter le tireur.</span></div>');
   const R=opp?[['saved','Arrêt','good'],['goal','But','bad']]:[['goal','But','good'],['saved','Arrêt','bad']];
   return `${banner()}<div class="gki ${opp?'is-opp':''}">
   <section class="card gki-top">
     <div class="seg big" role="group" aria-label="Tirs relevés"><button class="opp" data-act="gkTeam" data-v="opp" aria-pressed="${opp}">Tirs adverses</button><button data-act="gkTeam" data-v="us" aria-pressed="${!opp}">Nos tirs</button></div>
     ${gkPick}
     <div class="gki-tally"><b>${pct(opp&&u.gk?msv:sv,opp&&u.gk?mine.length:on.length)}</b><span>${opp?(u.gk?'arrêts de '+esc(pLab(u.gk,true)):'arrêts'):'arrêts du GB adverse'}<br>${HALFL[u.half]} · ${opp&&u.gk?msv:sv}/${opp&&u.gk?mine.length:on.length} cadrés</span></div>
+    ${shooterPick}
   </section>
   <section class="card arena gki-court"><div class="card-head"><h2><span class="step ${s1?'done':''}">${s1?'✓':'1'}</span>D’où part le tir ?</h2><button class="chip" data-act="gkSeven" aria-pressed="${u.gkSeven}">Jet de 7 m</button></div>
     <div class="c3d ${u.gkSeven?'off':''}" style="perspective:${C3D.p}px"><div class="c3d-floor" style="transform:rotateX(${C3D.a}deg)">${courtSVG({act:'gcourt',id:'gkcourt',extra:labels+mk,label:'Endroit du tir sur le terrain'})}</div></div>
@@ -1873,7 +1883,7 @@ function timeline(m,half){
 function vReport(){
   const m=S.m,u=S.ui,L0=evs(m,u.repPer),L=stEv(L0),LG=gkEv(L0);
   const halfRow=h=>{const E0=evs(m,h),E=stEv(E0),a=shotsOf(E,'us'),b=shotsOf(E,'opp'),g=gkStat(E0,'us');return[h?HALFL[h]:'<strong>Match</strong>',goals(a),goals(b),pct(goals(a),a.length),pct(goals(b),b.length),cnt(E,'us','loss'),cnt(E,'opp','loss'),pct(g.s,g.t)]};
-  const pr=playerRows(m,L).filter(r=>r.t||r.loss||r.excl||r.warn).map(r=>[esc(r.p.num),esc(r.p.name),esc(r.p.pos),r.t,`<strong>${r.g}</strong>`,pct(r.g,r.t),r.t7?`${r.g7}/${r.t7}`:'–',r.loss,r.excl,r.warn]);
+  const pr=playerRows(m,L).filter(r=>r.t||r.loss||r.excl||r.warn||r.rec||r.blk).map(r=>[esc(r.p.num),esc(r.p.name),esc(r.p.pos),r.t,`<strong>${r.g}</strong>`,pct(r.g,r.t),r.t7?`${r.g7}/${r.t7}`:'–',r.loss,r.rec,r.blk,r.excl,r.warn]);
   const gr=gks().map(p=>{const a=gkStat(L0,'us',p.id),h1=gkStat(evs(m,1),'us',p.id),h2=gkStat(evs(m,2),'us',p.id);if(!a.t)return null;return[esc(p.num),esc(p.name),a.t,a.s,a.g,`<strong>${pct(a.s,a.t)}</strong>`,pct(h1.s,h1.t),pct(h2.s,h2.t)]}).filter(Boolean);
   const us=shotsOf(L,'us'),op=shotsOf(L,'opp'),usg=shotsOf(LG,'us'),opg=shotsOf(LG,'opp');
   const zr=ZONES.map(z=>{const a=usg.filter(e=>e.zone===z[0]),b=opg.filter(e=>e.zone===z[0]);if(!a.length&&!b.length)return null;return[z[1],`${goals(a)}/${a.length}`,pct(goals(a),a.length),`${goals(b)}/${b.length}`,pct(goals(b),b.length)]}).filter(Boolean);
@@ -1888,7 +1898,7 @@ function vReport(){
     <p class="hint">Le relevé reprend les colonnes de l’onglet « Relevé match » du classeur Excel. Envoie-le à Claude pour l’analyse complète, avec tes notes.</p>
     <div class="row"><button class="btn primary" data-act="exportCsv">Enregistrer le relevé (.csv)</button><button class="btn" data-act="copyCsv">Copier le relevé</button><button class="btn" data-act="copyNotes" ${m.notes.length?'':'disabled'}>Copier les notes</button></div></div>
   <div class="card"><h2>Par mi-temps</h2>${tbl(['Période','Buts nous','Buts adv.','Eff. nous','Eff. adv.','Pertes nous','Pertes adv.','% arrêts'],[halfRow(1),halfRow(2),halfRow(0)])}</div>
-  ${pr.length?`<div class="card"><h2>Joueurs</h2>${tbl(['N°','Nom','Poste','Tirs','Buts','Eff.','7 m','Pertes','2 min','Avert.'],pr,[0,1,2])}</div>`:''}
+  ${pr.length?`<div class="card"><h2>Joueurs</h2>${tbl(['N°','Nom','Poste','Tirs','Buts','Eff.','7 m','Pertes','Récup.','Contres','2 min','Avert.'],pr,[0,1,2])}</div>`:''}
   <div class="card"><h2>Nos gardiens</h2>${tbl(['N°','Nom','Tirs cadrés','Arrêts','Buts','% arrêts','1re','2e'],gr,[0,1])}</div>
   <div class="split">
     <div class="card"><h2>Nos tirs</h2>${courtSVG({extra:dotsSVG(usg,'us'),label:'Carte de nos tirs'})}${legend('us')}${noXY(usg.filter(e=>e.x==null).length)}</div>
@@ -1975,7 +1985,7 @@ function playerSeason(pid,ms){
   const R={mj:0,shots:[],loss:0,excl:0,warn:0,faced:[],rows:[]};
   ms.forEach(m=>{
     const inM=m.players.some(p=>p.id===pid);
-    const sh=m.events.filter(e=>e.team==='us'&&e.type==='shot'&&e.p===pid);
+    const sh=stEv(m.events).filter(e=>e.team==='us'&&e.type==='shot'&&e.p===pid);
     const lo=m.events.filter(e=>e.team==='us'&&e.type==='loss'&&e.p===pid).length;
     const fc=gkEv(m.events).filter(e=>e.team==='opp'&&e.type==='shot'&&e.gk===pid);
     if(!inM&&!sh.length&&!lo&&!fc.length)return;
@@ -2151,7 +2161,7 @@ function linkByName(imp){
   const matches=imp.matches.map(src=>{const m=clone(src);
     (m.players||[]).forEach(p=>{p.id=to(p.id)});
     Object.keys(m.lineup||{}).forEach(k=>{m.lineup[k]=to(m.lineup[k])});
-    (m.events||[]).forEach(e=>{if(e.team==='us'&&e.p)e.p=to(e.p);if(e.gk)e.gk=to(e.gk)});
+    (m.events||[]).forEach(e=>{if(e.team==='us'&&e.p)e.p=to(e.p);if(e.gk)e.gk=to(e.gk);if(e.by)e.by=to(e.by)});
     return m});
   return Object.assign({},imp,{team:Object.assign({},imp.team,{players}),matches});
 }
@@ -2829,13 +2839,15 @@ document.addEventListener('click',e=>{
     case 'scoutDef':m.scout.def=m.scout.def===v?'':v;if(m.scout.def&&DEFS.includes(m.scout.def))u.oppDef=m.scout.def;touch();renderView();break;
     case 'addDanger':{const d={id:uid(),num:'',pos:'',note:''};m.scout.danger.push(d);touch();renderView();const i=document.getElementById('dn-'+d.id);if(i)i.focus();break}
     case 'delDanger':m.scout.danger=m.scout.danger.filter(d=>d.id!==id);touch();renderView();break;
-    case 'team':u.team=v;u.p=null;renderView();break;
+    case 'team':u.team=v;u.p=null;u.by=null;renderView();break;
     case 'autoSwap':u.autoSwap=!u.autoSwap;saveUI();renderView();break;
     case 'autoPoss':u.autoPoss=!u.autoPoss;saveUI();renderView();break;
     case 'pickAct':u.act=u.act===v?null:v;if(u.act==='loss'){u.cage=null;u.esp=null;u.xy=null;u.zone=null;if(u.phase==='seven')u.phase='placed'}else if(u.act&&!['goal','saved'].includes(u.act))u.cage=null;renderView();break;
     case 'record':record();break;
     case 'tphotoDel':{const p=tById(S.tp);if(p&&!TEAM.example){delete p.photo;p.updatedAt=Date.now();touchTeam();renderView();toast('Photo retirée')}break}
     case 'selP':u.p=u.p===id?null:id;renderView();break;
+    case 'selGkP':u.gkP=u.gkP===id?null:id;renderView();break;
+    case 'selBy':u.by=u.by===id?null:id;renderView();break;
     case 'court':courtTap(e,el.closest('svg'));break;
     case 'gcourt':gkTap(e,el.closest('svg'));break;
     case 'gkTeam':u.gkTeam=v;u.gkCage=null;saveUI();renderView();break;
@@ -2843,8 +2855,8 @@ document.addEventListener('click',e=>{
     case 'gkSeven':u.gkSeven=!u.gkSeven;if(u.gkSeven){u.gkXy=null;u.gkZone=null}renderView();break;
     case 'gkView':u.gkView=v;saveUI();renderView();break;
     case 'gkRes':commitGk(v);break;
-    case 'gkClear':Object.assign(u,{gkXy:null,gkZone:null,gkCage:null,gkSeven:false});renderView();break;
-    case 'clearSel':Object.assign(u,{act:null,esp:null,p:null,zone:null,xy:null,cage:null,phase:'placed'});renderView();break;
+    case 'gkClear':Object.assign(u,{gkP:null,gkXy:null,gkZone:null,gkCage:null,gkSeven:false});renderView();break;
+    case 'clearSel':Object.assign(u,{by:null,act:null,esp:null,p:null,zone:null,xy:null,cage:null,phase:'placed'});renderView();break;
     case 'cage':u.cage=u.cage===v?null:v;renderView();break;
     case 'phase':u.phase=u.phase===v&&v!=='placed'?'placed':v;if(u.phase==='seven'){u.xy=null;u.zone=null;u.esp=null;if(u.act==='loss')u.act=null}renderView();break;
     case 'esp':if(u.phase!=='seven'){u.esp=u.esp===v?null:v;renderView()}break;
