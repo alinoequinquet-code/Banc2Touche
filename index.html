@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Banc2Touche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070A20">
-<meta name="b2t-version" content="2026-12-14-5">
+<meta name="b2t-version" content="2026-12-14-6">
 <meta name="description" content="Outils de banc pour coacher les matchs du Massy Essonne Handball">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-5">
-<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-5">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-6">
+<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-6">
 <title>Banc2Touche</title>
 <style>
-/* Appli installée (version 2026-12-14-5) : mêmes bases que le site, polices embarquées pour le hors-ligne */
+/* Appli installée (version 2026-12-14-6) : mêmes bases que le site, polices embarquées pour le hors-ligne */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#070A20}
 body{margin:0;font:14px system-ui,-apple-system,sans-serif}
@@ -916,6 +916,42 @@ th,td{border-bottom-color:var(--hair)}
   body.fit .lv-act .act.goal{font-size:19px}
   body.fit .seg.big button{padding:0 12px;font-size:15px}
 }
+/* ---------- Analyse vidéo (pensée pour l’ordinateur) ---------- */
+.lv.av{display:grid;gap:12px;align-items:start;grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "who" "where" "log"}
+.av-top{grid-area:top;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.av-top .lv-def{margin-left:auto}
+.av-who{grid-area:who}.av-where{grid-area:where;display:flex;flex-direction:column;gap:12px;min-width:0}.av-log{grid-area:log;display:flex;flex-direction:column;gap:12px;min-width:0}
+.av-where.off{opacity:.35;pointer-events:none}
+.av h3{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.av .av-num{max-width:110px}
+.av .acts .act.goal{grid-column:1/-1}
+.av-court .court{width:100%;height:auto;display:block;cursor:crosshair}
+.av-court.off{opacity:.3;pointer-events:none}
+.av .feed{max-height:52vh;overflow:auto}
+.av .feed li{gap:8px}
+.av .feed li small{min-width:62px;font-variant-numeric:tabular-nums}
+.av .feed li span{flex:1;min-width:0}
+.av .feed li.on{outline:2px solid var(--gold);border-radius:8px}
+.av .card{padding:12px 14px;gap:8px}
+.av .acts{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.av .act,.av .act.goal{min-height:44px;font-size:15px}
+.av .acts .act.goal{grid-column:auto}
+.av .chips{gap:5px}
+.av .chip{min-height:34px}
+.av .phchips{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.av .phchips .chip{min-height:34px;font-size:13px}
+.av .ptiles{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+.av .ptile{min-height:48px}
+@media (min-width:1280px) and (min-height:650px){
+  .av-who,.av-where,.av-log{max-height:calc(100vh - 262px);overflow:auto}
+  .av-where>.card{flex:none}
+  .av-court .court{max-height:calc(50vh - 215px);min-height:170px}
+  .av .g3d{max-height:calc(50vh - 190px);min-height:180px}
+  .av-save,.av-log>.lv-feed{flex:none}
+  .av .feed{max-height:none;overflow:visible}
+}
+@media (min-width:900px){.lv.av{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"top top" "who where" "log log"}}
+@media (min-width:1280px){.lv.av{grid-template-columns:minmax(300px,.9fr) minmax(0,1.1fr) minmax(360px,1.15fr);grid-template-areas:"top top top" "who where log"}}
 </style>
 
 <div class="app">
@@ -1026,8 +1062,8 @@ function normalize(m){
 /* ---------- État ---------- */
 const PHASES=[
   ['avant','Avant','Avant le match',[['match','Feuille'],['compo','Compo'],['scout','Adversaire']]],
-  ['pendant','Pendant','Pendant le match',[['gkin','Gardiens'],['stats','Stats'],['notes','Notes'],'Mi-temps',['bilan','Bilan'],['gk','Bilan GB'],['cage','Cage'],['tactic','Tactique']]],
-  ['apres','Après','Après le match',[['report','Rapport'],['history','Historique']]]];
+  ['pendant','Pendant','Pendant le match',[['gkin','Gardiens'],['stats','Analyse vidéo'],['notes','Notes'],'Mi-temps',['bilan','Bilan'],['gk','Bilan GB'],['cage','Cage'],['tactic','Tactique']]],
+  ['apres','Après','Après le match',[['video','Analyse vidéo'],['report','Rapport'],['history','Historique']]]];
 const phaseOf=v=>(PHASES.find(p=>p[3].some(it=>Array.isArray(it)&&it[0]===v))||PHASES[1])[0];
 const UI0={gkTeam:'opp',gkXy:null,gkZone:null,gkCage:null,gkSeven:false,gkView:'shooter',act:null,autoPoss:true,esp:null,czBy:'zone',czEsp:'',bilBy:'zone',czSide:'opp',czZone:'',czPer:0,czView:'gk',czGk:'',gkP:null,by:null,autoSwap:true,half:1,team:'us',p:null,zone:null,xy:null,cage:null,phase:'placed',oppDef:'0-6',gk:'',pick:null,gkSide:'us',gkSel:'',gkPer:0,noteTag:'',noteFilter:'',noteDraft:'',noteMin:'',bilPer:1,repPer:0,confirmDel:null,tdel:null,tsel:null,tconf:false};
 const S={m:null,mode:'match',tview:'team',tp:null,view:'gkin',lastV:{avant:'match',pendant:'gkin',apres:'report'},ui:Object.assign({},UI0),tac:null,sync:'local'};
@@ -1060,7 +1096,7 @@ const isGkEv=e=>e.src==='gk';
 function stEv(L){const st=L.filter(e=>!isGkEv(e)),gk=L.filter(isGkEv),out=st.slice();['us','opp'].forEach(t=>{if(!st.some(e=>e.team===t&&e.type==='shot'))out.push(...gk.filter(e=>e.team===t))});return out.sort((a,b)=>a.ts-b.ts)}
 // tirs saisis avant les deux onglets (terrain et cage dans la même action) : comptés aussi côté gardiens
 const hasLoc=e=>!!(cz(e)||(e.zone&&e.zone!=='7M')||e.x!=null);
-function gkEv(L){const st=L.filter(e=>!isGkEv(e)&&e.type==='shot'),gk=L.filter(isGkEv),out=gk.concat(st.filter(hasLoc));['us','opp'].forEach(t=>{if(!gk.some(e=>e.team===t))out.push(...st.filter(e=>e.team===t&&!hasLoc(e)))});return out.sort((a,b)=>a.ts-b.ts)}
+function gkEv(L){const st=L.filter(e=>!isGkEv(e)&&e.type==='shot'),gk=L.filter(isGkEv),out=gk.concat(st.filter(e=>hasLoc(e)||e.av));['us','opp'].forEach(t=>{if(!gk.some(e=>e.team===t))out.push(...st.filter(e=>e.team===t&&!hasLoc(e)&&!e.av))});return out.sort((a,b)=>a.ts-b.ts)}
 function scoreOf(m){let us=0,op=0;for(const e of stEv(m.events)){if(e.type==='shot'&&e.res==='goal'){if(e.team==='us')us++;else op++}}return{us,op}}
 function upsertIdx(m){
   const sc=scoreOf(m);const row={id:m.id,opponent:m.opponent,date:m.date,updatedAt:m.updatedAt,us:sc.us,op:sc.op,n:m.events.length};
@@ -1250,24 +1286,6 @@ async function exportCsv(){
 }
 
 /* ---------- Actions de match ---------- */
-function commit(type,res){
-  const u=S.ui,m=S.m;
-  const e={id:uid(),ts:Date.now(),half:u.half,team:u.team,type,p:u.team==='us'&&u.p&&pById(u.p)?u.p:null};
-  if(type==='shot'){
-    let zone=u.zone,x=u.xy?u.xy.x:null,y=u.xy?u.xy.y:null;
-    if(u.phase==='seven'){zone='7M';x=10;y=7}
-    Object.assign(e,{res,zone,x,y,cage:res==='goal'||res==='saved'?(u.cage||null):null,phase:u.phase,esp:u.phase==='seven'?null:(u.esp||null)});
-    if(u.team==='opp')e.gk=u.gk||null;
-  }
-  if(u.team==='us')e.def=u.oppDef;
-  else if((type==='loss'||res==='blocked')&&u.by&&pById(u.by))e.by=u.by;
-  m.events.push(e);touch();
-  u.p=null;u.by=null;u.zone=null;u.xy=null;u.cage=null;u.esp=null;u.phase='placed';u.act=null;
-  const swap=u.autoPoss&&(type==='loss'||res==='goal');
-  if(swap)u.team=u.team==='us'?'opp':'us';
-  renderView();renderHeader();
-  toast(evText(e)+(swap?(u.team==='us'?' · à nous':' · à l’adversaire'):''),{label:'Annuler',fn:()=>{removeEv(e.id);if(swap){S.ui.team=e.team;renderView()}}});
-}
 function commitGk(res){
   const u=S.ui,m=S.m,team=u.gkTeam;
   const e={id:uid(),ts:Date.now(),half:u.half,team,type:'shot',src:'gk',res};
@@ -1289,7 +1307,6 @@ function gkTap(ev,svg){
   const x=Math.round(Math.max(0,Math.min(20,r.x))*10)/10,y=Math.round(Math.max(0,Math.min(14.2,r.y))*10)/10;
   S.ui.gkXy={x,y};S.ui.gkZone=zoneAt(x,y);S.ui.gkSeven=false;renderView();
 }
-function record(){const a=S.ui.act;if(!a){toast('Choisis d’abord l’action : but, arrêt, perte de balle…');return}commit(a==='loss'?'loss':'shot',a==='loss'?undefined:a)}
 function removeEv(id,withUndo){
   const m=S.m,i=m.events.findIndex(e=>e.id===id);if(i<0)return;
   const [e]=m.events.splice(i,1);touch();renderView();renderHeader();
@@ -1311,7 +1328,7 @@ function addNote(){
   S.m.notes.push({id:uid(),ts:Date.now(),half:u.half,min:String(u.noteMin||'').replace(/\D/g,'').slice(0,2),tag:u.noteTag,text:txt});
   u.noteDraft='';u.noteMin='';touch();renderView();toast('Note ajoutée');
 }
-function resetSel(){Object.assign(S.ui,{act:null,esp:null,p:null,zone:null,xy:null,cage:null,phase:'placed',pick:null,gkSel:'',confirmDel:null})}
+function resetSel(){Object.assign(S.ui,{edit:null,vdef:null,clock:'',oppNum:'',by:null,gkP:null,avPer:0});Object.assign(S.ui,{act:null,esp:null,p:null,zone:null,xy:null,cage:null,phase:'placed',pick:null,gkSel:'',confirmDel:null})}
 function startNew(){
   S.m=newMatch([]);S.mode='match';
   LS.set('hb.cur',S.m.id);resetSel();S.ui.half=1;S.ui.gk='';touch();S.view='match';S.lastV.avant='match';saveUI();renderAll();$('#main').scrollTop=0;
@@ -1400,6 +1417,7 @@ const ICONS={
   season:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/>',
   history:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>'
 };
+ICONS.video=ICONS.stats;
 const B2T_MARK='<svg viewBox="0 0 64 64"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0B0F30"/><rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#E9C46A" stroke-opacity=".7" stroke-width="1.6"/><path d="M14 45.5 H50" stroke="#E9C46A" stroke-width="2.4" stroke-linecap="round"/><text x="32" y="38" text-anchor="middle" style="font:800 expanded 20px Archivo,Arial,sans-serif;letter-spacing:-.6px" fill="#FFFFFF">B<tspan fill="#E9C46A">2</tspan>T</text></svg>';
 const ICON_MATCH='<circle cx="12" cy="12" r="8.5"/><path d="M5.2 8.6c3 1.1 4.6 3.9 4.3 7.6M18.8 8.6c-3 1.1-4.6 3.9-4.3 7.6M8.7 4.2c1.7 2 5 2 6.6 0"/>';
 let THEME=LS.get('b2t.theme','nuit')==='jour'?'jour':'nuit';
@@ -1522,45 +1540,111 @@ const PH_LIVE=[['placed','Attaque placée'],['ca','Contre-attaque'],['second','M
 const ACTS=[['goal','But'],['saved','Arrêté'],['miss','Hors cadre'],['post','Poteau'],['blocked','Contré'],['loss','Perte de balle']];
 const photoOf=id=>{const t=tById(id);return t&&t.photo?t.photo:''};
 function ourTile(p,act,sel){const ph=photoOf(p.id);return `<button class="ptile ${p.pos==='GB'?'gk':''} ${p.num?'':'nonum'}" data-act="${act}" data-id="${p.id}" aria-pressed="${sel===p.id}"><b>${ph?`<img class="pav" src="${ph}" alt="">`:''}${esc(ptag(p))}</b><span>${esc(p.prenom||p.name)}</span></button>`}
-function vStats(){
+/* ---------- Analyse vidéo : saisie complète (actions, tireur, gardien, terrain, cage) et correction ---------- */
+const AV_ACTS=[['rec','Récupération'],['ast','Passe décisive'],['excl','2 minutes'],['warn','Avertissement'],['tto','Temps mort']];
+const avLoc=a=>RTXT[a]!==undefined; // un tir (les autres actions n’ont ni terrain ni cage)
+const avClock=v=>{const r=String(v||'').trim().match(/^(\d{1,3})(?:[:h.' ]?([0-5]\d))?$/);return r?String(r[1]).padStart(2,'0')+':'+(r[2]||'00'):''};
+const avKey=e=>{const c=String(e.clock||'').split(':');return c.length===2?(+c[0])*60+(+c[1]):1e9};
+const avOrder=(a,b)=>(a.half-b.half)||(avKey(a)-avKey(b))||(a.ts-b.ts);
+function avReset(){
+  const u=S.ui;
+  if(u.edit){if(u.prevHalf)u.half=u.prevHalf;if(u.prevTeam)u.team=u.prevTeam;u.gk=''}
+  Object.assign(u,{edit:null,vdef:null,clock:'',oppNum:'',act:null,p:null,by:null,esp:null,zone:null,xy:null,cage:null,phase:'placed'});
+}
+function avEdit(id){
+  const u=S.ui,e=S.m.events.find(x=>x.id===id);if(!e)return;
+  avReset();
+  Object.assign(u,{edit:id,prevHalf:u.half,prevTeam:u.team,half:e.half,team:e.team,act:e.type==='shot'?e.res:e.type,
+    p:e.team==='us'?e.p||null:null,oppNum:e.team==='opp'?e.p||'':'',by:e.by||null,gk:e.gk||'',esp:e.esp||null,zone:e.zone||null,
+    xy:e.x!=null&&e.y!=null?{x:e.x,y:e.y}:null,cage:cz(e),phase:e.phase||'',clock:e.clock||'',vdef:e.def||''});
+  renderView();renderHeader();$('#main').scrollTop=0;
+}
+function avSave(){
+  const u=S.ui,m=S.m,a=u.act;if(!a){toast('Choisis d’abord l’action.');return}
+  const clock=avClock(u.clock);if(String(u.clock||'').trim()&&!clock){toast('Chrono au format mm:ss, par exemple 12:30.');return}
+  const shot=avLoc(a),team=u.team,old=u.edit?m.events.find(x=>x.id===u.edit):null;
+  const e=old?Object.assign({},old):{id:uid(),ts:Date.now(),av:1};
+  Object.assign(e,{half:u.half,team,type:shot?'shot':a,p:team==='us'?(u.p&&pById(u.p)?u.p:null):(u.oppNum||null)});
+  if(e.p)delete e.off;
+  ['res','zone','x','y','cage','phase','esp','gk','by','def','clock'].forEach(k=>delete e[k]);
+  if(clock)e.clock=clock;
+  if(shot){
+    const seven=u.phase==='seven';
+    Object.assign(e,{res:a,zone:seven?'7M':u.zone,x:seven?10:(u.xy?u.xy.x:null),y:seven?7:(u.xy?u.xy.y:null),cage:a==='goal'||a==='saved'?(u.cage||null):null,phase:u.phase||null,esp:seven?null:(u.esp||null)});
+    if(team==='opp')e.gk=u.gk&&pById(u.gk)?u.gk:null;
+    // match relevé seulement dans l’onglet Gardiens : le nouveau tir rejoint le même registre pour que le score reste juste
+    if(!old&&!m.events.some(x=>x.team===team&&x.type==='shot'&&!isGkEv(x))&&m.events.some(x=>x.team===team&&isGkEv(x)))e.src='gk';
+  }else delete e.src;
+  const def=u.vdef!=null?u.vdef:u.oppDef;if(team==='us'&&def)e.def=def;
+  if(team==='opp'&&(a==='loss'||a==='blocked')&&u.by&&pById(u.by))e.by=u.by;
+  if(old)m.events[m.events.indexOf(old)]=e;else m.events.push(e);
+  touch();
+  const swap=!old&&u.autoPoss&&(a==='loss'||a==='goal');
+  avReset();if(swap)u.team=team==='us'?'opp':'us';
+  renderView();renderHeader();
+  toast(old?'Action modifiée':evText(e),{label:'Annuler',fn:()=>{
+    const i=m.events.findIndex(x=>x.id===e.id);if(i<0)return;
+    if(old)m.events[i]=old;else{m.events.splice(i,1);if(swap)S.ui.team=team}
+    touch();renderView();renderHeader()}});
+}
+function avTap(ev,svg){
+  if(!svg||!svg.getScreenCTM)return;
+  const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const r=p.matrixTransform(svg.getScreenCTM().inverse());
+  if(r.y<-0.6||r.y>14.9||r.x<-0.6||r.x>20.6)return;
+  const x=Math.round(Math.max(0,Math.min(20,r.x))*10)/10,y=Math.round(Math.max(0,Math.min(14.2,r.y))*10)/10,u=S.ui;
+  u.xy={x,y};u.zone=zoneAt(x,y);if(u.phase==='seven')u.phase='placed';renderView();
+}
+function vVideo(){
   const m=S.m,u=S.ui,us=u.team==='us',sc=scoreOf(m);
-  if(!u.gk||!pById(u.gk))u.gk=defaultGK();
-  const loss=u.act==='loss',seven=u.phase==='seven',noGoal=loss||(u.act&&!['goal','saved'].includes(u.act));
-  const labels=zoneShapes(u.zone,true);
-  const mk=u.xy?`<circle class="mk" cx="${u.xy.x}" cy="${u.xy.y}" r=".55"/>`:'';
-  const actL=u.act?(loss?'Perte de balle':RTXT[u.act]):null;
-  const def=!us&&(u.act==='blocked'||loss);
-  const recap=[actL,us&&u.p&&pById(u.p)?pLab(u.p):def?(u.by&&pById(u.by)?(loss?'récupéré par ':'contré par ')+pLab(u.by):null):(!us&&u.gk&&pById(u.gk)?'face à '+pLab(u.gk):null),seven?'Jet de 7 m':null,u.esp&&!seven?'espace '+u.esp:null,u.phase!=='placed'&&!seven&&!loss?PHS[u.phase].toLowerCase():null].filter(Boolean);
-  const stv=m.events.filter(e=>!isGkEv(e)),feed=stv.slice(-6).reverse();
-  const teamName=us?'Nous':'Adversaire';
-  const av=id=>{const ph=photoOf(id);return ph?`<img class="pav" src="${ph}" alt="">`:''};
-  const tiles=us
-    ?(m.players.length?`<div class="ptiles">${m.players.slice().sort(numSort).map(p=>`<button class="ptile ${p.pos==='GB'?'gk':''} ${p.num?'':'nonum'}" data-act="selP" data-id="${p.id}" aria-pressed="${u.p===p.id}"><b>${av(p.id)}${esc(ptag(p))}</b><span>${esc(p.name)}</span></button>`).join('')}</div>`:'<p class="hint">Sélectionne des joueurs dans Compo pour attribuer les actions.</p>')
-    :def?(m.players.length?`<div class="ptiles">${m.players.slice().sort(numSort).map(p=>ourTile(p,'selBy',u.by)).join('')}</div>`:'<p class="hint">Sélectionne des joueurs dans Compo pour attribuer les actions.</p>')
-    :(gks().length?`<div class="ptiles">${gks().map(p=>`<button class="ptile gk ${p.num?'':'nonum'}" data-act="selGk" data-id="${p.id}" aria-pressed="${u.gk===p.id}"><b>${av(p.id)}${esc(ptag(p))}</b><span>${esc(p.name)}</span></button>`).join('')}</div>`:'<p class="hint">Aucun gardien sélectionné pour ce match.</p>');
-  return `${banner()}<div class="lv ${us?'':'is-opp'}">
-  <section class="card lv-team">
-    <div class="seg big" role="group" aria-label="Équipe qui a le ballon"><button data-act="team" data-v="us" aria-pressed="${us}">Nous</button><button class="opp" data-act="team" data-v="opp" aria-pressed="${!us}">Adversaire</button></div>
-    <div class="score" aria-label="Buts relevés"><span class="lab">Buts relevés</span><b class="us">${sc.us}</b><b class="muted">–</b><b class="op">${sc.op}</b></div>
-    <button class="chip swap" data-act="autoPoss" aria-pressed="${u.autoPoss}" title="Le ballon change d’équipe tout seul après un but ou une perte de balle">Possession auto (but, perte)</button>
-    <label class="f lv-def" for="st-def">Défense adverse<select id="st-def" class="in" data-ui="oppDef">${DEFS.map(d=>`<option ${u.oppDef===d?'selected':''}>${esc(d)}</option>`).join('')}</select></label>
+  if(u.edit&&!m.events.some(e=>e.id===u.edit))avReset();
+  if(!u.edit&&(!u.gk||!pById(u.gk)))u.gk=defaultGK();
+  const a=u.act,shot=!a||avLoc(a),seven=u.phase==='seven',loss=a==='loss',def=!us&&(loss||a==='blocked');
+  const players=m.players.slice().sort(numSort),none='<p class="hint">Sélectionne des joueurs dans Compo pour attribuer les actions.</p>';
+  const tiles=(list,act,sel)=>list.length?`<div class="ptiles">${list.map(p=>ourTile(p,act,sel)).join('')}</div>`:none;
+  const oppNum=`<label class="f av-num" for="av-opp">N° adverse<input id="av-opp" class="in num" inputmode="numeric" maxlength="2" data-av="oppNum" value="${esc(u.oppNum||'')}" placeholder="–"></label>`;
+  const who=us
+    ?`<h3>Joueur</h3>${tiles(players,'selP',u.p)}`
+    :`${def?`<h3>${loss?'Qui récupère ?':'Qui contre ?'}</h3>${tiles(players,'selBy',u.by)}`:''}${shot&&!loss?`<h3>Notre gardien</h3>${tiles(gks(),'selGk',u.gk)}`:''}${oppNum}`;
+  const mk=u.xy&&!seven?`<circle class="mk ball" cx="${u.xy.x}" cy="${u.xy.y}" r=".42"/>`:'';
+  const actBtn=([k,l])=>`<button class="act ${k}" data-act="pickAct" data-v="${k}" aria-pressed="${a===k}">${l}</button>`;
+  const extra=a==='com'?AV_ACTS.concat([['com','Commotion']]):AV_ACTS;
+  const recap=[a?(RTXT[a]||TYPEL[a]):null,us?(u.p&&pById(u.p)?pLab(u.p):null):(u.oppNum?'Adv. n°'+u.oppNum:null),def&&u.by&&pById(u.by)?(loss?'récupéré par ':'contré par ')+pLab(u.by):null,!us&&shot&&u.gk&&pById(u.gk)?'face à '+pLab(u.gk):null,shot&&seven?'Jet de 7 m':(shot&&u.zone?ZL[u.zone]:null),(a==='goal'||a==='saved')&&u.cage?GZL[u.cage].toLowerCase():null,shot&&u.esp&&!seven?'espace '+u.esp:null].filter(Boolean);
+  const per=u.avPer||0,list=evs(m,per).slice().sort(avOrder);
+  const sel=u.vdef!=null?u.vdef:u.oppDef;
+  return `${banner()}<div class="av ${us?'':'is-opp'} lv">
+  <section class="card av-top">
+    <div class="seg big" role="group" aria-label="Équipe qui fait l’action"><button data-act="team" data-v="us" aria-pressed="${us}">Nous</button><button class="opp" data-act="team" data-v="opp" aria-pressed="${!us}">Adversaire</button></div>
+    <div class="seg" role="group" aria-label="Mi-temps de l’action">${[1,2].map(h=>`<button data-act="half" data-v="${h}" aria-pressed="${u.half===h}">${h===1?'1re MT':'2e MT'}</button>`).join('')}</div>
+    <div class="score" aria-label="Score relevé"><span class="lab">Score</span><b class="us">${sc.us}</b><b class="muted">–</b><b class="op">${sc.op}</b></div>
+    <button class="chip swap" data-act="autoPoss" aria-pressed="${u.autoPoss}">Possession auto</button>
+    <label class="f lv-def" for="av-def">Défense adverse<select id="av-def" class="in" data-ui="${u.edit?'vdef':'oppDef'}">${(u.edit?[['','Non notée']]:[]).concat(DEFS.map(d=>[d,d])).map(([v,l])=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
   </section>
-  <section class="card lv-act"><div class="card-head"><h2><span class="step">1</span>Action · <span class="who">${teamName}</span></h2></div>
-    <div class="acts">${ACTS.map(([k,l])=>`<button class="act ${k}" data-act="pickAct" data-v="${k}" aria-pressed="${u.act===k}">${l}</button>`).join('')}</div>
-    <div class="phchips" role="group" aria-label="Phase de jeu">${PH_LIVE.map(([k,l])=>`<button class="chip" data-act="phase" data-v="${k}" aria-pressed="${u.phase===k}" ${loss&&k==='seven'?'disabled':''}>${l}</button>`).join('')}</div>
+  <section class="card av-who lv-act"><h2><span class="step">1</span>Action</h2>
+    <div class="acts">${ACTS.map(actBtn).join('')}</div>
+    <div class="chips">${extra.map(([k,l])=>`<button class="chip" data-act="pickAct" data-v="${k}" aria-pressed="${a===k}">${l}</button>`).join('')}</div>
+    ${shot&&!loss?`<div class="phchips" role="group" aria-label="Phase de jeu">${PH_LIVE.map(([k,l])=>`<button class="chip" data-act="phase" data-v="${k}" aria-pressed="${u.phase===k}">${l}</button>`).join('')}</div>`:''}
+    <h2><span class="step">2</span>Qui ?</h2>${who}
   </section>
-  <section class="card lv-players"><div class="card-head"><h2><span class="step">2</span>${us?'Joueur':def?'Notre joueur':'Notre gardien'}</h2><span class="hint">${us?'Facultatif':def?(loss?'Qui récupère ?':'Qui contre ?'):'Face au tir'}</span></div>${tiles}</section>
-  <section class="card lv-where"><div class="card-head"><h2><span class="step">3</span>Espace</h2><span class="hint">Facultatif · vu du tireur</span></div>
-    <div class="espline ${seven||loss?'off':''}" role="group" aria-label="Espace de tir entre les défenseurs, vu du tireur">${ESP.map((k,i)=>`<button data-act="esp" data-v="${k}" aria-pressed="${u.esp===k}" ${seven||loss?'disabled':''}>${k}</button>${i<6?`<i aria-hidden="true">${i+1}</i>`:''}`).join('')}</div>
-    <div class="esp6m"><span>défenseurs 1 à 6 · zone des 6 m</span></div>
-    <div class="lv-rec">
-      <div class="sel">${recap.length?esc(recap.join(' · ')):'<span class="ph">Choisis l’action, puis le joueur et l’espace</span>'}</div>
-      <div class="row"><button class="btn primary rec" data-act="record" ${u.act?'':'disabled'}>Enregistrer</button>${recap.length||u.phase!=='placed'?'<button class="btn ghost sm" data-act="clearSel">Effacer</button>':''}</div>
-    </div>
-  </section>
-  <section class="card lv-feed"><div class="card-head"><h2>Dernières actions</h2><button class="btn ghost sm" data-act="undo" ${stv.length?'':'disabled'}>Annuler la dernière</button></div>
-    <ul class="feed">${feed.map(e=>`<li><i class="dot ${e.team}"></i><span>${esc(evText(e))}</span><small>${e.half===1?'1re':'2e'}</small><button class="icon-btn" data-act="delEv" data-id="${e.id}" aria-label="Supprimer">×</button></li>`).join('')||'<li><span class="muted">Aucune action relevée.</span></li>'}</ul>
-  </section>
+  <div class="av-where ${shot&&!loss?'':'off'}">
+    <section class="card arena"><h2><span class="step">3</span>D’où part le tir ?</h2>
+      <div class="av-court ${seven?'off':''}">${courtSVG({act:'vcourt',id:'avcourt',extra:zoneShapes(seven?null:u.zone,true)+mk,label:'Endroit du tir sur le terrain'})}</div>
+      <div class="espline ${seven?'off':''}" role="group" aria-label="Espace de tir entre les défenseurs, vu du tireur">${ESP.map((k,i)=>`<button data-act="esp" data-v="${k}" aria-pressed="${u.esp===k}" ${seven?'disabled':''}>${k}</button>${i<6?`<i aria-hidden="true">${i+1}</i>`:''}`).join('')}</div>
+    </section>
+    <section class="card arena"><div class="card-head"><h2><span class="step">4</span>Où dans la cage ?</h2>
+        <div class="seg sm" role="group" aria-label="Sens de lecture du but">${[['shooter','Vue du tireur'],['gk','Vue du gardien']].map(([v,l])=>`<button data-act="gkView" data-v="${v}" aria-pressed="${u.gkView===v}">${l}</button>`).join('')}</div></div>
+      <div class="g3wrap">${bigGoal(u.cage,u.gkView,'cage')}</div>
+    </section>
+  </div>
+  <div class="av-log">
+    <section class="card av-save">
+      <div class="sel">${recap.length?esc(recap.join(' · ')):'<span class="ph">Action, joueur, endroit, puis enregistrer</span>'}</div>
+      <label class="f" for="av-clock">Chrono du match (facultatif)<input id="av-clock" class="in num" data-av="clock" value="${esc(u.clock||'')}" placeholder="mm:ss" autocomplete="off"></label>
+      <div class="row"><button class="btn primary rec" data-act="avSave" ${a?'':'disabled'}>${u.edit?'Mettre à jour':'Enregistrer'}</button>${u.edit||recap.length?`<button class="btn ghost" data-act="avCancel">${u.edit?'Annuler la modification':'Effacer'}</button>`:''}</div>
+    </section>
+    <section class="card lv-feed"><div class="card-head"><h2>Actions<span class="count">${list.length}</span></h2>${perChips('avPer',per,true)}</div>
+      <ul class="feed" id="av-list">${list.map(e=>`<li class="${u.edit===e.id?'on':''}"><i class="dot ${e.team}"></i><small>${e.half===1?'1re':'2e'}${e.clock?' '+esc(e.clock):''}</small><span>${esc(evText(e))}${isGkEv(e)?' <em>(Gardiens)</em>':''}</span><button class="btn ghost sm" data-act="avEdit" data-id="${e.id}">Modifier</button><button class="icon-btn" data-act="delEv" data-id="${e.id}" aria-label="Supprimer">×</button></li>`).join('')||'<li><span class="muted">Aucune action relevée.</span></li>'}</ul>
+    </section>
+  </div>
   </div>`;
 }
 
@@ -1593,11 +1677,11 @@ function goal3D(inner,o){
   </svg>`;
 }
 const gzCell=(c,r)=>({x:c+.03,y:r*2/3+.03,w:.94,h:2/3-.06});
-function bigGoal(sel,view){
+function bigGoal(sel,view,act){
   // Saisie : on touche l'une des 9 cases ; la donnée est toujours rangée vue du tireur
   const cells=gz3(view).map((row,r)=>row.map((st,c)=>{
     const k=view==='gk'?mirrorZ(st):st,{x,y,w,h}=gzCell(c,r),cx=x+w/2,cy=y+h/2,on=sel===st,two=k==='SOUS';
-    return `<g class="gz ${GZX.includes(k)?'sp':''}" data-act="gkCage" data-v="${st}" role="button" aria-pressed="${on}" aria-label="${GZL[k]}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".06"/>${two?`<text x="${cx}" y="${cy-.03}">Sous le</text><text x="${cx}" y="${cy+.13}">gardien</text>`:`<text x="${cx}" y="${cy+.05}">${GZL[k]}</text>`}</g>`}).join('')).join('');
+    return `<g class="gz ${GZX.includes(k)?'sp':''}" data-act="${act||'gkCage'}" data-v="${st}" role="button" aria-pressed="${on}" aria-label="${GZL[k]}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".06"/>${two?`<text x="${cx}" y="${cy-.03}">Sous le</text><text x="${cx}" y="${cy+.13}">gardien</text>`:`<text x="${cx}" y="${cy+.05}">${GZL[k]}</text>`}</g>`}).join('')).join('');
   return goal3D(cells,{cls:'pick',role:'group',label:'Impact dans le but, '+(view==='gk'?'vue du gardien':'vue du tireur')});
 }
 // Point touché sur le terrain incliné en 3D : on défait la perspective (rotation autour du centre du sol)
@@ -1877,8 +1961,8 @@ function vCage(){
 // Déroulé minute par minute (matchs importés d’une feuille de match, qui donne le chrono)
 function timeline(m,half){
   let us=0,op=0;const rows=[];
-  m.events.filter(e=>e.clock).sort((a,b)=>a.ts-b.ts).forEach(e=>{if(e.type==='shot'&&e.res==='goal'){if(e.team==='us')us++;else op++}if(!half||e.half===half)rows.push([esc(e.clock),`<strong>${us}–${op}</strong>`,esc(evText(e))])});
-  return rows.length?`<div class="card"><h2>Déroulé du match<span class="count">${rows.length}</span></h2>${tbl(['Temps','Score','Action'],rows,[0,2])}</div>`:'';
+  m.events.filter(e=>e.clock).sort(avOrder).forEach(e=>{if(e.type==='shot'&&e.res==='goal'){if(e.team==='us')us++;else op++}if(!half||e.half===half)rows.push([esc(e.clock),`<strong>${us}–${op}</strong>`,esc(evText(e))])});
+  return rows.length?`<div class="card"><div class="card-head"><h2>Déroulé du match<span class="count">${rows.length}</span></h2><button class="btn sm" data-act="go" data-v="video">Modifier les actions</button></div>${tbl(['Temps','Score','Action'],rows,[0,2])}</div>`:'';
 }
 function vReport(){
   const m=S.m,u=S.ui,L0=evs(m,u.repPer),L=stEv(L0),LG=gkEv(L0);
@@ -1919,7 +2003,7 @@ function vHistory(){
   const where=S.sync==='local'?'Les matchs sont gardés sur cet appareil.':'Les matchs sont enregistrés dans ton compte et se retrouvent sur tes autres appareils.';
   return `<div class="pane-head"><div><h1>Historique</h1><p class="hint">${where}</p></div><button class="btn primary" data-act="newMatch">Nouveau match</button></div>
   ${list.length?`<ul class="hist">${list.map(x=>{const cur=x.id===S.m.id,conf=S.ui.confirmDel===x.id;return `<li class="${cur?'cur':''}"><div class="info"><b>${x.opponent?'vs '+esc(x.opponent):'Sans adversaire'}</b><span>${esc(fmtDate(x.date))} · ${x.n} action${x.n>1?'s':''} · buts relevés ${x.us}–${x.op}</span></div>
-    <div class="row">${cur?'<span class="pill">Match ouvert</span>':`<button class="btn" data-act="open" data-id="${x.id}">Ouvrir</button>`}${conf?`<button class="btn danger" data-act="doDel" data-id="${x.id}">Supprimer définitivement</button><button class="btn ghost" data-act="cancelDel">Garder</button>`:`<button class="icon-btn" data-act="askDel" data-id="${x.id}" aria-label="Supprimer ce match">×</button>`}</div></li>`}).join('')}</ul>`
+    <div class="row">${cur?'<span class="pill">Match ouvert</span>':`<button class="btn" data-act="open" data-id="${x.id}">Ouvrir</button>`}<button class="btn" data-act="openAs" data-v="match" data-id="${x.id}">Modifier la feuille</button><button class="btn" data-act="openAs" data-v="video" data-id="${x.id}">Analyse vidéo</button>${conf?`<button class="btn danger" data-act="doDel" data-id="${x.id}">Supprimer définitivement</button><button class="btn ghost" data-act="cancelDel">Garder</button>`:`<button class="icon-btn" data-act="askDel" data-id="${x.id}" aria-label="Supprimer ce match">×</button>`}</div></li>`}).join('')}</ul>`
   :`<div class="card"><h2>Aucun match enregistré</h2><p class="hint">Crée un match : il apparaîtra ici dès la première modification et restera accessible pour revoir le rapport.</p></div>`}`;
 }
 
@@ -2457,7 +2541,7 @@ function buildMatchPdf(JS,m){
 const TVIEWS={team:vTeam,profile:vProfile,season:vSeason,backup:vBackup};
 const TEAM_NAV=[['team','Joueurs'],['season','Saison'],['backup','Sauvegarde']];
 
-const VIEWS={gkin:vGkIn,cage:vCage,match:vMatch,compo:vCompo,scout:vScout,stats:vStats,gk:vGK,notes:vNotes,tactic:vTactic,bilan:vBilan,report:vReport,history:vHistory};
+const VIEWS={gkin:vGkIn,cage:vCage,match:vMatch,compo:vCompo,scout:vScout,stats:vVideo,video:vVideo,gk:vGK,notes:vNotes,tactic:vTactic,bilan:vBilan,report:vReport,history:vHistory};
 /* ---------- Synchronisation automatique par un dépôt GitHub privé ---------- */
 const GH_FILE='banc2touche.json',GH_KEY='b2t.ghsync',SYNCB={busy:false,merging:false,timer:null,err:'',sha:null,fp:null};
 const ghCfg=()=>LS.get(GH_KEY,null);
@@ -2541,9 +2625,11 @@ function ghStart(){
 
 function renderView(){
   const v=$('#view');
-  document.body.classList.toggle('fit',S.mode==='match'&&phaseOf(S.view)==='pendant'&&!['bilan','cage','gk'].includes(S.view));
+  document.body.classList.toggle('fit',S.mode==='match'&&phaseOf(S.view)==='pendant'&&!['bilan','cage','gk','stats','video'].includes(S.view));
   if(S.mode==='team'){v.innerHTML=(TVIEWS[S.tview]||vTeam)();return}
-  v.innerHTML=(VIEWS[S.view]||vStats)();
+  const avY=$('#av-list')?$('#av-list').scrollTop:0;
+  v.innerHTML=(VIEWS[S.view]||vVideo)();
+  if(avY&&$('#av-list'))$('#av-list').scrollTop=avY;
   if(S.view==='tactic')bindTactic();
 }
 function renderAll(){renderRail();renderHeader();renderView()}
@@ -2827,7 +2913,7 @@ document.addEventListener('click',e=>{
     case 'convoke':{const i=m.players.findIndex(p=>p.id===id);if(i>=0){m.players.splice(i,1);Object.keys(m.lineup).forEach(k=>{if(m.lineup[k]===id)delete m.lineup[k]})}else if(m.players.length<16){const tp=tById(id);if(tp)m.players.push({id:tp.id,num:tp.num,name:tShort(tp),pos:tp.poste,alt:alts(tp)})}touch();renderView();break}
     case 'selGk':u.gk=id;saveUI();renderView();break;
     case 'stage':if(phaseOf(S.view)!==v)goView(S.lastV[v]||PHASES.find(p=>p[0]===v)[3][0][0]);break;
-    case 'half':u.half=+v;saveUI();renderHeader();if(S.view==='notes'||S.view==='stats'||S.view==='gkin')renderView();break;
+    case 'half':u.half=+v;saveUI();renderHeader();if(['notes','stats','video','gkin'].includes(S.view))renderView();break;
     case 'wake':toggleWake();break;
     case 'theme':THEME=THEME==='jour'?'nuit':'jour';LS.set('b2t.theme',THEME);applyTheme();renderTop();break;
     case 'newMatch':startNew();break;
@@ -2843,12 +2929,17 @@ document.addEventListener('click',e=>{
     case 'autoSwap':u.autoSwap=!u.autoSwap;saveUI();renderView();break;
     case 'autoPoss':u.autoPoss=!u.autoPoss;saveUI();renderView();break;
     case 'pickAct':u.act=u.act===v?null:v;if(u.act==='loss'){u.cage=null;u.esp=null;u.xy=null;u.zone=null;if(u.phase==='seven')u.phase='placed'}else if(u.act&&!['goal','saved'].includes(u.act))u.cage=null;renderView();break;
-    case 'record':record();break;
+    case 'avSave':avSave();break;
+    case 'avEdit':avEdit(id);break;
+    case 'avCancel':avReset();renderView();renderHeader();break;
+    case 'avPer':u.avPer=+v;renderView();break;
+    case 'openAs':if(el.dataset.id!==S.m.id)openMatch(el.dataset.id);goView(v);renderHeader();break;
     case 'tphotoDel':{const p=tById(S.tp);if(p&&!TEAM.example){delete p.photo;p.updatedAt=Date.now();touchTeam();renderView();toast('Photo retirée')}break}
     case 'selP':u.p=u.p===id?null:id;renderView();break;
     case 'selGkP':u.gkP=u.gkP===id?null:id;renderView();break;
     case 'selBy':u.by=u.by===id?null:id;renderView();break;
     case 'court':courtTap(e,el.closest('svg'));break;
+    case 'vcourt':avTap(e,el.closest('svg'));break;
     case 'gcourt':gkTap(e,el.closest('svg'));break;
     case 'gkTeam':u.gkTeam=v;u.gkCage=null;saveUI();renderView();break;
     case 'gkCage':u.gkCage=u.gkCage===v?null:v;renderView();break;
@@ -2860,7 +2951,6 @@ document.addEventListener('click',e=>{
     case 'cage':u.cage=u.cage===v?null:v;renderView();break;
     case 'phase':u.phase=u.phase===v&&v!=='placed'?'placed':v;if(u.phase==='seven'){u.xy=null;u.zone=null;u.esp=null;if(u.act==='loss')u.act=null}renderView();break;
     case 'esp':if(u.phase!=='seven'){u.esp=u.esp===v?null:v;renderView()}break;
-    case 'ev':commit(el.dataset.type,el.dataset.res);break;
     case 'delEv':removeEv(id,true);break;
     case 'undo':{const reg=m.events.filter(x=>S.view==='gkin'?isGkEv(x):!isGkEv(x)),last=reg[reg.length-1];if(last)removeEv(last.id,true);break}
     case 'addOpp':addOpp();break;
@@ -2912,12 +3002,13 @@ function onField(t){
   if(t.dataset.dg){const d=m.scout.danger.find(x=>x.id===t.dataset.dg);if(d){d[t.dataset.k]=t.dataset.k==='num'?t.value.replace(/\D/g,'').slice(0,2):t.value;touch()}return}
   if(t.dataset.ui){S.ui[t.dataset.ui]=t.value;saveUI();return}
   if(t.dataset.bkm){BKM[t.dataset.bkm]=t.value.slice(0,40);saveBKM();return}
+  if(t.dataset.av){S.ui[t.dataset.av]=t.dataset.av==='oppNum'?t.value.replace(/\D/g,'').slice(0,2):t.value;return}
   if(t.id==='note-txt'){S.ui.noteDraft=t.value;return}
   if(t.id==='note-min'){S.ui.noteMin=t.value;return}
 }
 document.addEventListener('input',e=>onField(e.target));
 document.addEventListener('change',e=>{if(e.target.id==='bk-file'){readBackup(e.target.files);e.target.value='';return}if(e.target.dataset&&e.target.dataset.photo){setPhoto(e.target.dataset.photo,e.target.files&&e.target.files[0]);e.target.value='';return}if(e.target.tagName==='SELECT')onField(e.target)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='opp-add'){e.preventDefault();addOpp()}if(e.key==='Escape')$('#modal-root').innerHTML=''});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='opp-add'){e.preventDefault();addOpp()}if(e.key==='Escape')$('#modal-root').innerHTML='';if(e.key==='Enter'&&e.target.id==='av-clock'){e.preventDefault();avSave()}});
 
 document.addEventListener('visibilitychange',()=>{if(S.m&&document.visibilityState==='hidden')maybeSnap('auto',30*60e3)});
 
