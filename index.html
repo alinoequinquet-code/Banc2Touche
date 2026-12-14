@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Banc2Touche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070A20">
-<meta name="b2t-version" content="2026-12-14-9">
+<meta name="b2t-version" content="2026-12-14-10">
 <meta name="description" content="Outils de banc pour coacher les matchs du Massy Essonne Handball">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-9">
-<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-9">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-10">
+<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-10">
 <title>Banc2Touche</title>
 <style>
-/* Appli installée (version 2026-12-14-9) : mêmes bases que le site, polices embarquées pour le hors-ligne */
+/* Appli installée (version 2026-12-14-10) : mêmes bases que le site, polices embarquées pour le hors-ligne */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#070A20}
 body{margin:0;font:14px system-ui,-apple-system,sans-serif}
@@ -1688,7 +1688,7 @@ function vVideo(){
     <div class="score" aria-label="Score relevé"><span class="lab">Score</span><b class="us">${sc.us}</b><b class="muted">–</b><b class="op">${sc.op}</b></div>
     <button class="chip swap" data-act="autoPoss" aria-pressed="${u.autoPoss}" title="Le ballon change d’équipe après un but, un tir hors cadre ou une perte de balle">Possession auto</button>
     <label class="f lv-def" for="av-def">Défense adverse<select id="av-def" class="in" data-ui="${u.edit?'vdef':'oppDef'}">${(u.edit?[['','Non notée']]:[]).concat(DEFS.map(d=>[d,d])).map(([v,l])=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
-    <div class="fdm-ctl">${m.fdm?`<span class="pill">Feuille ${esc(m.fdm.code)} importée</span>`:''}<label class="btn ${m.fdm?'':'primary'}" for="fdm-file" title="À la fin de l’analyse : corrige d’après la feuille, ajoute les exclusions et le temps de chaque action">${m.fdm?'Réimporter la feuille':'Importer la feuille de match'}</label><input id="fdm-file" type="file" accept="application/pdf,.pdf" hidden></div>
+    <div class="fdm-ctl">${m.fdm?`<span class="pill">Feuille ${esc(m.fdm.code)} importée</span>`:''}<label class="btn ${m.fdm?'':'primary'}" for="fdm-file" title="À la fin de l’analyse : corrige tes actions d’après la feuille, ajoute sanctions et temps morts, et le temps de chaque action">${m.fdm?'Réimporter la feuille':'Importer la feuille de match'}</label><input id="fdm-file" type="file" accept="application/pdf,.pdf" hidden></div>
   </section>
   <section class="card av-who lv-act"><h2><span class="step">1</span>Action</h2>
     <div class="acts">${ACTS.map(actBtn).join('')}</div>
@@ -2102,9 +2102,9 @@ function fdmEvents(d,ti,pidOf){
   out.forEach((e,i)=>{if(e.team!=='opp'||e.type!=='shot'||e.gk)return;let k=null;for(let j=i;j>=0&&!k;j--)if(out[j].team==='opp'&&out[j].res==='saved'&&out[j].gk)k=out[j].gk;if(!k&&sv.length)k=(sv.find(x=>out.indexOf(x)>i)||sv[sv.length-1]).gk;e.gk=k});
   return out;
 }
-// Recalage : les tirs relevés à la vidéo sont appariés, dans l’ordre, avec ceux de la feuille (qui fait foi pour le résultat,
-// le tireur, le 7 m et le temps). Sanctions et temps morts viennent de la feuille. Les autres actions reçoivent un temps estimé.
-const FDM_SANC=['excl','warn','tto','com','dis'];
+// Recalage : seuls les tirs relevés à la vidéo sont modifiés. Appariés dans l’ordre avec ceux de la feuille (qui fait foi pour le résultat,
+// le tireur, le 7 m et le temps). Aucune action n’est ajoutée, sauf les sanctions et les temps morts de la feuille. Les autres actions reçoivent un temps estimé.
+const FDM_SANC=['excl','warn','tto','dis']; // repris de la feuille : sanctions et temps morts
 const is7=e=>e.phase==='seven'||e.zone==='7M';
 function fdmSim(a,b){
   let s=(a.res==='goal')===(b.res==='goal')?3:-2;
@@ -2123,7 +2123,7 @@ function fdmAlign(A,B){
 }
 const fmtClock=v=>{const s=Math.max(0,Math.round(v*60));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 function fdmMerge(old,sheet){
-  const R={matched:0,added:0,resFix:0,whoFix:0,s7Fix:0,timed:0,sanc:0,dropped:0,check:[]};
+  const R={matched:0,missing:0,missingG:0,resFix:0,whoFix:0,s7Fix:0,timed:0,sanc:0,dropped:0,check:[]};
   const keep=old.filter(e=>!FDM_SANC.includes(e.type));R.dropped=old.filter(e=>FDM_SANC.includes(e.type)&&!e.fdm&&!/^(m_)?fdm_/.test(e.id)).length;
   const ord=keep.slice().sort(avOrder),anch=new Map(),out=[];
   ['us','opp'].forEach(t=>{
@@ -2148,7 +2148,7 @@ function fdmMerge(old,sheet){
       anch.set(a.id,e);usedA.add(a);usedB.add(b);R.matched++;
     });
     A.forEach(a=>{if(!usedA.has(a)&&a.res==='goal')R.check.push(a.id)});
-    B.forEach(b=>{if(usedB.has(b))return;const e=Object.assign({id:'fdm_'+b.fid,ts:0},b,{fdm:b.fid});delete e.fid;if(reg==='gk')e.src='gk';out.push(e);R.added++});
+    B.forEach(b=>{if(usedB.has(b))return;R.missing++;if(b.res==='goal')R.missingG++}); // tirs de la feuille absents de l’analyse : pas ajoutés
   });
   // temps de jeu des actions non appariées : estimé entre les deux actions datées qui les entourent
   const idx=ord.map(e=>anch.has(e.id)?anch.get(e.id):(e.clock&&!e.clockEst&&!FDM_SANC.includes(e.type)?e:null));
@@ -2216,12 +2216,14 @@ function fdmPlan(d){
       if(!t){const sn=fdmSplit(sp.name);t=Object.assign(newTP(),{id,prenom:fdmTitle(sn.prenom),nom:sn.nom,num:sp.num,nums:[sp.num],poste:sp.st.Arrets>0?'GB':''});newTeam.push(t)}}
     ids.set(sp.name,t.id);return t.id};
   const ours=d.players.filter(p=>p.team===ti),sheet=fdmEvents(d,ti,pidOf);
-  // joueurs du match : ceux de la feuille, avec le numéro porté ce jour-là
+  const {events,R}=fdmMerge(m.events,sheet);
+  // joueurs du match : numéro porté ce jour-là pour ceux déjà sélectionnés ; ajout seulement de ceux cités par une action gardée (tireur corrigé, sanction, gardien)
+  const need=new Set();events.forEach(e=>{if(e.team==='us'&&e.p)need.add(e.p);if(e.gk)need.add(e.gk)});
   const players=m.players.map(p=>Object.assign({},p));let numFix=0,addP=0;
   ours.forEach(sp=>{const id=pidOf(sp),t=TEAM.players.find(p=>p.id===id)||newTeam.find(p=>p.id===id),x=players.find(p=>p.id===id);
     if(x){if(x.num!==sp.num){x.num=sp.num;numFix++}if(sp.st.Arrets>0&&!x.pos)x.pos='GB'}
-    else{players.push({id,num:sp.num,name:(t.prenom+' '+String(t.nom||'').charAt(0)+'.').trim(),pos:sp.st.Arrets>0?'GB':(t.poste||''),alt:[]});addP++}});
-  const {events,R}=fdmMerge(m.events,sheet);
+    else if(need.has(id)){players.push({id,num:sp.num,name:(t.prenom+' '+String(t.nom||'').charAt(0)+'.').trim(),pos:sp.st.Arrets>0?'GB':(t.poste||''),alt:[]});addP++}});
+  newTeam.splice(0,newTeam.length,...newTeam.filter(t=>players.some(p=>p.id===t.id)));
   const sc=t=>stEv(events).filter(e=>e.team===t&&e.type==='shot'&&e.res==='goal').length,us=ti===0?d.sh:d.sa,op=ti===0?d.sa:d.sh;
   const opp=fdmTitle(ti===0?d.away:d.home),warn=[];
   if(m.date&&d.date&&m.date!==d.date)warn.push(`La feuille date du ${fmtDate(d.date)}, ce match du ${fmtDate(m.date)}.`);
@@ -2244,13 +2246,13 @@ async function fdmLoad(file){
       ${li(R.resFix,`${plural(R.resFix,'résultat')} corrigé${R.resFix>1?'s':''} (but, arrêt ou tir manqué) d’après la feuille.`)}
       ${li(R.whoFix,`${plural(R.whoFix,'tireur')} corrigé${R.whoFix>1?'s':''}.`)}
       ${li(R.s7Fix,`${plural(R.s7Fix,'tir')} reclassé${R.s7Fix>1?'s':''} en jet de 7 m ou l’inverse.`)}
-      ${li(R.added,`${plural(R.added,'tir')} de la feuille absent${R.added>1?'s':''} de ton analyse ajouté${R.added>1?'s':''}, sans endroit.`)}
-      ${li(R.sanc,`${plural(R.sanc,'sanction')} et temps morts repris de la feuille${R.dropped?` (remplacent les ${R.dropped} notés à la vidéo)`:''} : ils donnent les périodes de supériorité et d’infériorité numérique.`)}
+      ${li(R.sanc,`${plural(R.sanc,'sanction')} et temps morts ajoutés depuis la feuille${R.dropped?` (remplacent les ${R.dropped} notés à la vidéo)`:''} : ils donnent les périodes de supériorité et d’infériorité numérique.`)}
       ${li(R.timed,`${plural(R.timed,'autre action')} (pertes, tirs non retrouvés…) daté${R.timed>1?'es':'e'} à peu près, entre les actions qui les entourent.`)}
-      ${li(P.numFix+P.addP,`Joueurs : ${P.addP?plural(P.addP,'joueur')+' ajouté'+(P.addP>1?'s':'')+' au match':''}${P.addP&&P.numFix?', ':''}${P.numFix?plural(P.numFix,'numéro')+' corrigé'+(P.numFix>1?'s':''):''}${P.newTeam.length?` (${plural(P.newTeam.length,'nouveau joueur')} dans l’effectif)`:''}.`)}
+      ${li(P.numFix+P.addP,`Joueurs : ${P.addP?plural(P.addP,'joueur')+' cité'+(P.addP>1?'s':'')+' par ces actions ajouté'+(P.addP>1?'s':'')+' à la compo':''}${P.addP&&P.numFix?', ':''}${P.numFix?plural(P.numFix,'numéro')+' corrigé'+(P.numFix>1?'s':''):''}${P.newTeam.length?` (${plural(P.newTeam.length,'nouveau joueur')} dans l’effectif)`:''}.`)}
+      ${li(R.missing,`${plural(R.missing,'tir')} de la feuille ${R.missing>1?'ne figurent':'ne figure'} pas dans ton analyse${R.missingG?` (dont ${plural(R.missingG,'but')})`:''} : rien n’est ajouté.`)}
       ${li(R.check.length,`<strong>${plural(R.check.length,'but')} de ton analyse introuvable${R.check.length>1?'s':''} sur la feuille</strong> : gardé${R.check.length>1?'s':''} et marqué${R.check.length>1?'s':''} « à vérifier ».`)}
     </ul>
-    <p class="hint">Score après import : ${P.got[0]}-${P.got[1]} (feuille : ${P.us}-${P.op}). Une sauvegarde de l’état actuel est faite avant.</p>
+    <p class="hint">Seules tes actions sont modifiées : la feuille n’ajoute que les sanctions et les temps morts. Score de ton analyse après import : ${P.got[0]}-${P.got[1]} (feuille : ${P.us}-${P.op}). Une sauvegarde de l’état actuel est faite avant.</p>
     <div class="row"><button class="btn primary" data-act="fdmApply">Appliquer</button><button class="btn ghost" data-act="closeModal">Annuler</button></div></div></div>`;
 }
 async function fdmApply(){
@@ -2263,7 +2265,7 @@ async function fdmApply(){
   if(!m.opponent)m.opponent=P.opp;if(!m.venue&&P.d.salle)m.venue=fdmTitle(P.d.salle);if(P.d.date)m.date=P.d.date;
   if(!m.competition)m.competition=[P.d.comp,P.d.jour].filter(Boolean).join(' · ');if(!m.squad&&P.squad)m.squad=P.squad;
   touch();renderAll();
-  toast(`Feuille appliquée · score ${P.got[0]}-${P.got[1]}`,{label:'Annuler',fn:()=>{Object.assign(S.m,before);touch();renderAll()}});
+  toast(`Feuille appliquée · score relevé ${P.got[0]}-${P.got[1]}`,{label:'Annuler',fn:()=>{Object.assign(S.m,before);touch();renderAll()}});
 }
 // Supériorité et infériorité numériques du match
 function unevenRows(m){
