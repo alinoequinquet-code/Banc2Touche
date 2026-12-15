@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Banc2Touche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070A20">
-<meta name="b2t-version" content="2026-12-14-10">
+<meta name="b2t-version" content="2026-12-15-1">
 <meta name="description" content="Outils de banc pour coacher les matchs du Massy Essonne Handball">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-14-10">
-<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-14-10">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026-12-15-1">
+<link rel="icon" type="image/png" href="icon-192.png?v=2026-12-15-1">
 <title>Banc2Touche</title>
 <style>
-/* Appli installée (version 2026-12-14-10) : mêmes bases que le site, polices embarquées pour le hors-ligne */
+/* Appli installée (version 2026-12-15-1) : mêmes bases que le site, polices embarquées pour le hors-ligne */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{background:#070A20}
 body{margin:0;font:14px system-ui,-apple-system,sans-serif}
@@ -572,6 +572,12 @@ h2.sect{margin-top:8px;padding-top:14px;border-top:2px solid var(--line)}
 .g3d.pick .gz.sp rect{fill:rgba(253,197,19,.17);stroke:rgba(253,197,19,.85)}
 .g3d.pick .gz[aria-pressed="true"] rect{fill:var(--gold);stroke:#fff;stroke-width:.03;stroke-dasharray:none}
 .g3d.pick .gz[aria-pressed="true"] text{fill:#14173A}
+.g3d .gz-dim{fill:rgba(255,255,255,.05);stroke:rgba(255,255,255,.22);stroke-width:.01;stroke-dasharray:.05 .035}
+.g3d .ph{cursor:pointer}
+.g3d .ph circle{fill:rgba(253,197,19,.25);stroke:var(--gold);stroke-width:.025}
+.g3d .ph text{font:700 .1px var(--body);fill:#fff;text-anchor:middle;pointer-events:none}
+.g3d .ph[aria-pressed="true"] circle{fill:var(--gold);stroke:#fff;stroke-width:.035}
+.av .chips.bras,.av .chips.gkpos{margin-top:8px}
 .gz.empty rect{fill:rgba(255,255,255,.05);stroke:rgba(255,255,255,.3)}
 .gz.empty .l{font:600 .1px var(--body);opacity:.6}
 .gz.stat rect{stroke:rgba(255,255,255,.75);stroke-dasharray:none}
@@ -1022,20 +1028,19 @@ const PH=[['placed','Placée','Attaque placée'],['ca','Contre-attaque','Contre-
 const PHS=Object.fromEntries(PH.map(p=>[p[0],p[1]])), PHL=Object.fromEntries(PH.map(p=>[p[0],p[2]]));
 const DEFS=['0-6','1-5','3-2-1','3-3','4-2','5+1','4+2','Homme à homme','Autre'];
 // Espaces de tir sur le terrain (tableau du coach) : ailes, 1/2 et 5/6, puis du but vers le fond : pivot, traverse, au près, loin
-const ZONES=[['ALG','Aile gauche',1.25,1.62],['E12','Espace 1/2',1.55,4.95],['PVT','Pivot',10,2.95],['TRAV','Traverse',10,5.62],['PRES','Au près',10,8.3],['LOIN','Loin',10,11.9],['E56','Espace 5/6',18.45,4.95],['ALD','Aile droite',18.75,1.62],['7M','Jet de 7 m',10,7]];
+const ZONES=[['ALG','Aile gauche',1.25,1.62],['PVT','Pivot',10,2.95],['TRAV','Traverse',10,5.62],['PRES','Au près',10,8.3],['LOIN','Loin',10,11.9],['ALD','Aile droite',18.75,1.62],['7M','Jet de 7 m',10,7]];
 const ZL=Object.fromEntries(ZONES.map(z=>[z[0],z[1]]));
-const ZS={ALG:'ALG',E12:'1/2',PVT:'Pvt',TRAV:'Traverse',PRES:'Au près',LOIN:'Loin',E56:'5/6',ALD:'ALD','7M':'7 m'};
-// Limites : angles (degrés, depuis le poteau) des ailes et des espaces 1/2 et 5/6 ; distances (m) pivot / traverse / au près / loin
-const ZG={t1:22,t2:41,r0:4.5,r1:7,r2:9};
-const Z_OLD={'AIL-G':'ALG','AIL-D':'ALD','6M-G':'E12','6M-D':'E56','6M-C':'PRES','9M-G':'LOIN','9M-C':'LOIN','9M-D':'LOIN'};
-const ZPATH=(()=>{const rad=a=>a*Math.PI/180,f=n=>+n.toFixed(3),{t1,t2,r0,r1,r2}=ZG;
+const ZS={ALG:'ALG',PVT:'Pvt',TRAV:'Traverse',PRES:'Au près',LOIN:'Loin',ALD:'ALD','7M':'7 m'};
+// Limites : angle (degrés, depuis le poteau) des ailes ; distances (m) pivot / traverse / au près / loin. Les zones 1/2 et 5/6 n’existent plus : Traverse, Au près et Loin vont jusqu’aux ailes
+const ZG={t1:22,r0:4.5,r1:7,r2:9};
+const Z_OLD={'AIL-G':'ALG','AIL-D':'ALD','6M-G':'TRAV','6M-D':'TRAV','6M-C':'PRES','9M-G':'LOIN','9M-C':'LOIN','9M-D':'LOIN',E12:'TRAV',E56:'TRAV'};
+const ZPATH=(()=>{const rad=a=>a*Math.PI/180,f=n=>+n.toFixed(3),{t1,r0,r1,r2}=ZG,t2=t1;
   const pt=(r,a,right)=>{const x=8.5-r*Math.cos(rad(a));return f(right?20-x:x)+' '+f(r*Math.sin(rad(a)))};
   const sl=(a,right)=>(right?20:0)+' '+f(8.5*Math.tan(rad(a)));
   const wing=right=>{const e=right?16:4;return `M${e} 0L${right?20:0} 0L${sl(t1,right)}L${pt(r0,t1,right)}A${r0} ${r0} 0 0 ${right?0:1} ${e} 0Z`};
-  const side=right=>`M${pt(r0,t1,right)}L${sl(t1,right)}L${sl(t2,right)}L${pt(r0,t2,right)}A${r0} ${r0} 0 0 ${right?0:1} ${pt(r0,t1,right)}Z`;
   const band=(a,b)=>`M${pt(a,t2)}L${pt(b,t2)}A${b} ${b} 0 0 0 8.5 ${b}L11.5 ${b}A${b} ${b} 0 0 0 ${pt(b,t2,1)}L${pt(a,t2,1)}A${a} ${a} 0 0 1 11.5 ${a}L8.5 ${a}A${a} ${a} 0 0 1 ${pt(a,t2)}Z`;
-  return{ALG:wing(0),E12:side(0),PVT:`M4 0A${r0} ${r0} 0 0 0 8.5 ${r0}L11.5 ${r0}A${r0} ${r0} 0 0 0 16 0Z`,TRAV:band(r0,r1),PRES:band(r1,r2),
-    LOIN:`M${pt(r2,t2)}L${sl(t2)}L0 14.4L20 14.4L${sl(t2,1)}L${pt(r2,t2,1)}A${r2} ${r2} 0 0 1 11.5 ${r2}L8.5 ${r2}A${r2} ${r2} 0 0 1 ${pt(r2,t2)}Z`,E56:side(1),ALD:wing(1)}})();
+  return{ALG:wing(0),PVT:`M4 0A${r0} ${r0} 0 0 0 8.5 ${r0}L11.5 ${r0}A${r0} ${r0} 0 0 0 16 0Z`,TRAV:band(r0,r1),PRES:band(r1,r2),
+    LOIN:`M${pt(r2,t2)}L${sl(t2)}L0 14.4L20 14.4L${sl(t2,1)}L${pt(r2,t2,1)}A${r2} ${r2} 0 0 1 11.5 ${r2}L8.5 ${r2}A${r2} ${r2} 0 0 1 ${pt(r2,t2)}Z`,ALD:wing(1)}})();
 // Dessin des espaces sur le terrain : sel = espace choisi (saisie), sinon simples contours
 // Pivot et Traverse sont découpés par espace (0-1 … 6-0) : l'espace se déduit de l'endroit touché
 const ESP_Z=['PVT','TRAV'];let ZSN=0;
@@ -1069,9 +1074,15 @@ const mirrorZ=k=>({HG:'HD',HD:'HG',MG:'MD',MD:'MG',BG:'BD',BD:'BG'})[k]||k;
 // Premier ou second poteau, calculé : côté d'où part le tir (à gauche ou à droite des poteaux) et côté du but où arrive le ballon (vue du tireur).
 // Tir parti entre les deux poteaux, jet de 7 m ou ballon dans la colonne du milieu : ni l'un ni l'autre.
 const GZ_LEFT=['HG','MG','BG'],GZ_RIGHT=['HD','MD','BD'],POTL={p1:'1er poteau',p2:'2nd poteau'};
+// Tir sur les montants : endroit touché, vu du tireur [code, libellé, côté, hauteur sur le dessin, libellé court]
+const FRAME=[['PGB','Poteau gauche, en bas','L',1.62,'bas'],['PGM','Poteau gauche, à mi-hauteur','L',.95,'milieu'],['LUG','Lucarne gauche','L',-.045,'lucarne'],['BAR','Barre transversale','C',-.045,'barre'],['LUD','Lucarne droite','R',-.045,'lucarne'],['PDM','Poteau droit, à mi-hauteur','R',.95,'milieu'],['PDB','Poteau droit, en bas','R',1.62,'bas']];
+const POSTL=Object.fromEntries(FRAME.map(x=>[x[0],x[1]])),POSTSIDE=Object.fromEntries(FRAME.map(x=>[x[0],x[2]]));
+const mirrorP=k=>({PGB:'PDB',PDB:'PGB',PGM:'PDM',PDM:'PGM',LUG:'LUD',LUD:'LUG'})[k]||k;
+const BRAS={cb:'Côté bras',ob:'Opposé bras'},GKPOS={ligne:'Gardien sur sa ligne',haut:'Gardien haut'};
 function poteau(e){
-  const c=cz(e);if(!c||e.x==null||e.zone==='7M'||e.phase==='seven')return null;
-  const from=e.x<8.5?'L':e.x>11.5?'R':null,to=GZ_LEFT.includes(c)?'L':GZ_RIGHT.includes(c)?'R':null;
+  if(!e||e.x==null||e.zone==='7M'||e.phase==='seven')return null;
+  const c=cz(e),ps=e.res==='post'&&POSTSIDE[e.post];if(!c&&!ps)return null;
+  const from=e.x<8.5?'L':e.x>11.5?'R':null,to=ps?(ps==='C'?null:ps):GZ_LEFT.includes(c)?'L':GZ_RIGHT.includes(c)?'R':null;
   return from&&to?(from===to?'p1':'p2'):null;
 }
 const SIDEL={dom:'À domicile',ext:'À l’extérieur',neutre:'Terrain neutre'};
@@ -1084,7 +1095,6 @@ function zoneAt(x,y){
   if(d<ZG.r0)return 'PVT';
   const a=dx>0?Math.atan2(yy,dx)*180/Math.PI:90;
   if(a<ZG.t1)return right?'ALD':'ALG';
-  if(a<ZG.t2)return right?'E56':'E12';
   return d<ZG.r1?'TRAV':d<ZG.r2?'PRES':'LOIN';
 }
 
@@ -1287,8 +1297,8 @@ function oppNums(){
 function evText(e,lab){
   lab=lab||pLab;
   const who=e.team==='us'?(e.p?lab(e.p):(e.off?'Notre banc':'Nous')):(e.p?'Adv. n°'+e.p:(e.off?'Banc adverse':'Adversaire'));
-  const what=e.type==='shot'?RTXT[e.res]:(e.team==='opp'&&e.type==='loss'?'Perte adverse':TYPEL[e.type]);
-  const b=[what,who];if(e.by)b.push((e.type==='loss'?'récupéré par ':'contré par ')+lab(e.by));if(e.zone)b.push((ZL[e.zone]||e.zone).toLowerCase());{const es=e.type==='shot'?espOf(e):null;if(es)b.push('espace '+es)}if(cz(e))b.push(GZL[cz(e)].toLowerCase());{const pt=e.type==='shot'?poteau(e):null;if(pt)b.push(POTL[pt])}if(e.phase&&e.phase!=='placed'&&e.type==='shot'&&!(e.phase==='seven'&&e.zone==='7M'))b.push(PHS[e.phase]);
+  const what=e.type==='shot'?(e.res==='saved'&&e.blk?'Tir contré puis arrêté':RTXT[e.res]):(e.team==='opp'&&e.type==='loss'?'Perte adverse':TYPEL[e.type]);
+  const b=[what,who];if(e.by)b.push((e.type==='loss'?'récupéré par ':'contré par ')+lab(e.by));if(e.zone)b.push((ZL[e.zone]||e.zone).toLowerCase());{const es=e.type==='shot'?espOf(e):null;if(es)b.push('espace '+es)}if(cz(e))b.push(GZL[cz(e)].toLowerCase());if(e.res==='post'&&POSTL[e.post])b.push(POSTL[e.post].toLowerCase());{const pt=e.type==='shot'?poteau(e):null;if(pt)b.push(POTL[pt])}if(e.bras&&BRAS[e.bras])b.push(BRAS[e.bras].toLowerCase());if(e.gkPos&&GKPOS[e.gkPos])b.push(GKPOS[e.gkPos].toLowerCase());if(e.phase&&e.phase!=='placed'&&e.type==='shot'&&!(e.phase==='seven'&&e.zone==='7M'))b.push(PHS[e.phase]);
   return b.join(' · ');
 }
 function insights(m,L,lab){
@@ -1356,13 +1366,13 @@ async function exportCsv(){
 function commitGk(res){
   const u=S.ui,m=S.m,team=u.gkTeam;
   const e={id:uid(),ts:Date.now(),half:u.half,team,type:'shot',src:'gk',res};
-  if(u.gkSeven)Object.assign(e,{zone:'7M',x:10,y:7,phase:'seven'});
+  if(u.gkSeven)Object.assign(e,{zone:'7M',x:10,y:7,phase:'seven'},u.gkPos?{gkPos:u.gkPos}:{});
   else Object.assign(e,{zone:u.gkZone,x:u.gkXy?u.gkXy.x:null,y:u.gkXy?u.gkXy.y:null,phase:null,esp:u.gkXy?espAuto(u.gkZone,u.gkXy.x,u.gkXy.y):null});
   e.cage=res==='goal'||res==='saved'?(u.gkCage||null):null;
   if(team==='opp')e.gk=u.gk||null;
   else if(u.gkP&&pById(u.gkP))e.p=u.gkP;
   m.events.push(e);touch();
-  u.gkP=null;u.gkXy=null;u.gkZone=null;u.gkCage=null;u.gkSeven=false;
+  u.gkP=null;u.gkXy=null;u.gkZone=null;u.gkCage=null;u.gkSeven=false;u.gkPos=null;
   renderView();renderHeader();
   toast(evText(e),{label:'Annuler',fn:()=>removeEv(e.id)});
 }
@@ -1617,14 +1627,14 @@ const avOrder=(a,b)=>(a.half-b.half)||(avKey(a)-avKey(b))||(a.ts-b.ts);
 function avReset(){
   const u=S.ui;
   if(u.edit){if(u.prevHalf)u.half=u.prevHalf;if(u.prevTeam)u.team=u.prevTeam;u.gk=''}
-  Object.assign(u,{edit:null,vdef:null,clock:'',oppNum:'',act:null,p:null,by:null,esp:null,zone:null,xy:null,cage:null,phase:'placed'});
+  Object.assign(u,{edit:null,vdef:null,clock:'',oppNum:'',act:null,p:null,by:null,esp:null,zone:null,xy:null,cage:null,phase:'placed',post:null,bras:null,blk:false,gkPos:null});
 }
 function avEdit(id){
   const u=S.ui,e=S.m.events.find(x=>x.id===id);if(!e)return;
   avReset();
   Object.assign(u,{edit:id,prevHalf:u.half,prevTeam:u.team,half:e.half,team:e.team,act:e.type==='shot'?e.res:e.type,
     p:e.team==='us'?e.p||null:null,oppNum:e.team==='opp'?e.p||'':'',by:e.by||null,gk:e.gk||'',esp:e.esp||null,zone:e.zone||null,
-    xy:e.x!=null&&e.y!=null?{x:e.x,y:e.y}:null,cage:cz(e),phase:e.phase||'',clock:e.clock||'',vdef:e.def||''});
+    xy:e.x!=null&&e.y!=null?{x:e.x,y:e.y}:null,cage:cz(e),phase:e.phase||'',clock:e.clock||'',vdef:e.def||'',post:e.post||null,bras:e.bras||null,blk:!!e.blk,gkPos:e.gkPos||null});
   renderView();renderHeader();$('#main').scrollTop=0;
 }
 function avSave(){
@@ -1634,18 +1644,19 @@ function avSave(){
   const e=old?Object.assign({},old):{id:uid(),ts:Date.now(),av:1};
   Object.assign(e,{half:u.half,team,type:shot?'shot':a,p:team==='us'?(u.p&&pById(u.p)?u.p:null):(u.oppNum||null)});
   if(e.p)delete e.off;
-  ['res','zone','x','y','cage','phase','esp','gk','by','def','clock'].forEach(k=>delete e[k]);
+  ['res','zone','x','y','cage','phase','esp','gk','by','def','clock','post','bras','blk','gkPos'].forEach(k=>delete e[k]);
   if(clock)e.clock=clock;
   if(shot){
     const seven=u.phase==='seven';
     Object.assign(e,{res:a,zone:seven?'7M':u.zone,x:seven?10:(u.xy?u.xy.x:null),y:seven?7:(u.xy?u.xy.y:null),cage:a==='goal'||a==='saved'?(u.cage||null):null,phase:u.phase||null,esp:seven?null:(u.esp||null)});
     if(team==='opp')e.gk=u.gk&&pById(u.gk)?u.gk:null;
+    if(a==='post'&&u.post)e.post=u.post;if(a!=='blocked'&&u.bras)e.bras=u.bras;if(seven&&u.gkPos)e.gkPos=u.gkPos;if(a==='saved'&&u.blk)e.blk=1;
     // match relevé seulement dans l’onglet Gardiens : le nouveau tir rejoint le même registre pour que le score reste juste
     if(old)delete e.chk;
     if(!old&&!m.events.some(x=>x.team===team&&x.type==='shot'&&!isGkEv(x))&&m.events.some(x=>x.team===team&&isGkEv(x)))e.src='gk';
   }else delete e.src;
   const def=u.vdef!=null?u.vdef:u.oppDef;if(team==='us'&&def)e.def=def;
-  if(team==='opp'&&(a==='loss'||a==='blocked')&&u.by&&pById(u.by))e.by=u.by;
+  if(team==='opp'&&(a==='loss'||a==='blocked'||(a==='saved'&&u.blk))&&u.by&&pById(u.by))e.by=u.by;
   if(old)m.events[m.events.indexOf(old)]=e;else m.events.push(e);
   touch();
   const swap=!old&&u.autoPoss&&(a==='loss'||a==='goal'||a==='miss');
@@ -1667,17 +1678,17 @@ function vVideo(){
   const m=S.m,u=S.ui,us=u.team==='us',sc=scoreOf(m);
   if(u.edit&&!m.events.some(e=>e.id===u.edit))avReset();
   if(!u.edit&&(!u.gk||!pById(u.gk)))u.gk=defaultGK();
-  const a=u.act,shot=!a||avLoc(a),seven=u.phase==='seven',loss=a==='loss',def=!us&&(loss||a==='blocked');
+  const a=u.act,shot=!a||avLoc(a),seven=u.phase==='seven',loss=a==='loss',cs=a==='saved'&&u.blk,def=!us&&(loss||a==='blocked'||cs);
   const players=m.players.slice().sort(numSort),none='<p class="hint">Sélectionne des joueurs dans Compo pour attribuer les actions.</p>';
   const tiles=(list,act,sel)=>list.length?`<div class="ptiles">${list.map(p=>ourTile(p,act,sel)).join('')}</div>`:none;
   const oppNum=`<label class="f av-num" for="av-opp">N° adverse<input id="av-opp" class="in num" inputmode="numeric" maxlength="2" data-av="oppNum" value="${esc(u.oppNum||'')}" placeholder="–"></label>`;
   const who=us
     ?`<h3>Joueur</h3>${tiles(players,'selP',u.p)}`
-    :`${def?`<h3>${loss?'Qui récupère ?':'Qui contre ?'}</h3>${tiles(players,'selBy',u.by)}`:''}${shot&&!loss?`<h3>Notre gardien</h3>${tiles(gks(),'selGk',u.gk)}`:''}${oppNum}`;
+    :`${def?`<h3>${loss?'Qui récupère ?':'Qui contre ?'}</h3>${tiles(loss?players:players.filter(p=>p.pos!=='GB'),'selBy',u.by)}`:''}${shot&&!loss?`<h3>Notre gardien</h3>${tiles(gks(),'selGk',u.gk)}`:''}${oppNum}`;
   const mk=u.xy&&!seven?`<circle class="mk ball" cx="${u.xy.x}" cy="${u.xy.y}" r=".42"/>`:'';
-  const actBtn=([k,l])=>`<button class="act ${k}" data-act="pickAct" data-v="${k}" aria-pressed="${a===k}">${l}</button>`;
+  const actBtn=([k,l])=>`<button class="act ${k}" data-act="pickAct" data-v="${k}" aria-pressed="${a===k||(k==='blocked'&&cs)}">${l}</button>`;
   const extra=a&&!avLoc(a)&&a!=='loss'&&!AV_ACTS.some(x=>x[0]===a)?AV_ACTS.concat([[a,TYPEL[a]||a]]):AV_ACTS; // action importée (avertissement…) : reste modifiable
-  const recap=[a?(RTXT[a]||TYPEL[a]):null,us?(u.p&&pById(u.p)?pLab(u.p):null):(u.oppNum?'Adv. n°'+u.oppNum:null),def&&u.by&&pById(u.by)?(loss?'récupéré par ':'contré par ')+pLab(u.by):null,!us&&shot&&u.gk&&pById(u.gk)?'face à '+pLab(u.gk):null,shot&&seven?'Jet de 7 m':(shot&&u.zone?ZL[u.zone]:null),(a==='goal'||a==='saved')&&u.cage?GZL[u.cage].toLowerCase():null,shot&&u.esp&&!seven?'espace '+u.esp:null,(a==='goal'||a==='saved')&&!seven&&u.xy?POTL[poteau({x:u.xy.x,zone:u.zone,phase:u.phase,cage:u.cage})]:null].filter(Boolean);
+  const recap=[a?(cs?'Tir contré puis arrêté':(RTXT[a]||TYPEL[a])):null,us?(u.p&&pById(u.p)?pLab(u.p):null):(u.oppNum?'Adv. n°'+u.oppNum:null),def&&u.by&&pById(u.by)?(loss?'récupéré par ':'contré par ')+pLab(u.by):null,!us&&shot&&u.gk&&pById(u.gk)?'face à '+pLab(u.gk):null,shot&&seven?'Jet de 7 m':(shot&&u.zone?ZL[u.zone]:null),(a==='goal'||a==='saved')&&u.cage?GZL[u.cage].toLowerCase():null,shot&&u.esp&&!seven?'espace '+u.esp:null,a==='post'&&u.post?POSTL[u.post].toLowerCase():null,(a==='goal'||a==='saved'||a==='post')&&!seven&&u.xy?POTL[poteau({x:u.xy.x,zone:u.zone,phase:u.phase,cage:u.cage,res:a,post:u.post})]:null,shot&&!loss&&u.bras?BRAS[u.bras].toLowerCase():null,seven&&u.gkPos?GKPOS[u.gkPos].toLowerCase():null].filter(Boolean);
   const per=u.avPer||0,list=evs(m,per).slice().sort(avOrder),W=exclWins(m),ur=unevenRows(m);
   const badge=e=>{const f=effAt(W,e),r=f&&f.us!==f.opp?(f.us>f.opp?'sup':'inf'):'';return (r?`<b class="rdf ${r}">${rdfTxt(f)}</b>`:'')+(e.chk?'<b class="chk">à vérifier</b>':'')};
   const sel=u.vdef!=null?u.vdef:u.oppDef;
@@ -1694,6 +1705,8 @@ function vVideo(){
     <div class="acts">${ACTS.map(actBtn).join('')}</div>
     <div class="chips">${extra.map(([k,l])=>`<button class="chip" data-act="pickAct" data-v="${k}" aria-pressed="${a===k}">${l}</button>`).join('')}</div>
     ${shot&&!loss?`<div class="phchips" role="group" aria-label="Phase de jeu">${PH_LIVE.map(([k,l])=>`<button class="chip" data-act="phase" data-v="${k}" aria-pressed="${u.phase===k}">${l}</button>`).join('')}</div>`:''}
+    ${shot&&!loss&&seven?`<div class="chips gkpos" role="group" aria-label="Position du gardien sur le jet de 7 m">${Object.entries(GKPOS).map(([k,l])=>`<button class="chip" data-act="gkPos" data-v="${k}" aria-pressed="${u.gkPos===k}">${l}</button>`).join('')}</div>`:''}
+    ${a==='saved'||a==='blocked'?`<p class="hint">Contré puis arrêté : sélectionne Contré et Arrêté.</p>`:''}
     <h2><span class="step">2</span>Qui ?</h2>${who}
   </section>
   <div class="av-where ${shot&&!loss?'':'off'}">
@@ -1701,9 +1714,10 @@ function vVideo(){
       <div class="av-court ${seven?'off':''}">${courtSVG({act:'vcourt',id:'avcourt',extra:zoneShapes(seven?null:u.zone,true,u.esp)+mk,label:'Endroit du tir sur le terrain'})}</div>
       <p class="hint">Dans Pivot et Traverse, l’espace (0-1 … 6-0) se déduit de l’endroit touché.</p>
     </section>
-    <section class="card arena"><div class="card-head"><h2><span class="step">4</span>Où dans la cage ?</h2>
+    <section class="card arena"><div class="card-head"><h2><span class="step">4</span>${a==='post'?'Où sur les montants ?':'Où dans la cage ?'}</h2>
         <div class="seg sm" role="group" aria-label="Sens de lecture du but">${[['shooter','Vue du tireur'],['gk','Vue du gardien']].map(([v,l])=>`<button data-act="gkView" data-v="${v}" aria-pressed="${u.gkView===v}">${l}</button>`).join('')}</div></div>
-      <div class="g3wrap">${bigGoal(u.cage,u.gkView,'cage')}</div>
+      <div class="g3wrap">${a==='post'?postGoal(u.post,u.gkView,'post'):bigGoal(u.cage,u.gkView,'cage')}</div>
+      <div class="chips bras" role="group" aria-label="Côté du tir par rapport au bras du tireur">${Object.entries(BRAS).map(([k,l])=>`<button class="chip" data-act="bras" data-v="${k}" aria-pressed="${u.bras===k}">${l}</button>`).join('')}</div>
     </section>
   </div>
   <div class="av-log">
@@ -1742,7 +1756,7 @@ function goal3D(inner,o){
     <path class="g3-net" d="${net}"/><path class="g3-net side" d="${side}"/>
     <g class="g3-keeper"><circle cx="1.5" cy=".5" r=".125"/><path d="M1.31 .68 H1.69 L1.66 1.24 H1.34 Z"/><path class="limb" d="M1.33 .72 L1 .42 M1.67 .72 L2 .42"/><path class="limb leg" d="M1.4 1.2 L1.24 1.96 M1.6 1.2 L1.76 1.96"/></g>
     ${inner||''}
-    ${posts}<path class="g3-frame" d="M${-P} 2 V${-P} H${3+P} V2 M0 2 V0 H3 V2"/><path class="g3-shine" d="M${-P+.02} 1.98 V${-P+.02} H${3+P-.02}"/>
+    ${posts}<path class="g3-frame" d="M${-P} 2 V${-P} H${3+P} V2 M0 2 V0 H3 V2"/><path class="g3-shine" d="M${-P+.02} 1.98 V${-P+.02} H${3+P-.02}"/>${o.over||''}
     <path class="g3-line" d="M-0.42 2 H3.42"/>
     ${o.after||''}
   </svg>`;
@@ -1753,6 +1767,14 @@ function bigGoal(sel,view,act){
     const st=g.k,k=view==='gk'?mirrorZ(st):st,{x,y,w,h}=gzBox(g),cx=x+w/2,cy=y+h/2,on=sel===st,mid=g.rs===1;
     return `<g class="gz ${GZX.includes(k)?'sp':''} ${mid?'mid':''}" data-act="${act||'gkCage'}" data-v="${st}" role="button" aria-pressed="${on}" aria-label="${GZL[k]}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".05"/><text x="${cx}" y="${cy+(mid?.034:.05)}">${GZL[k]}</text></g>`}).join('');
   return goal3D(cells,{cls:'pick',role:'group',label:'Impact dans le but, '+(view==='gk'?'vue du gardien':'vue du tireur')});
+}
+// Saisie d'un tir sur les montants : on touche l'endroit du poteau ou de la barre (rangé vue du tireur)
+function postGoal(sel,view,act){
+  const cells=gzCells(view).map(g=>{const {x,y,w,h}=gzBox(g);return `<rect class="gz-dim" x="${x}" y="${y}" width="${w}" height="${h}" rx=".05"/>`}).join('');
+  const hits=FRAME.map(([st,lab,sd,y,sh])=>{const k=view==='gk'?mirrorP(st):st,side=view==='gk'&&sd!=='C'?(sd==='L'?'R':'L'):sd,x=side==='L'?-.045:side==='R'?3.045:1.5,on=sel===st;
+    const tx=side==='C'?1.5:side==='L'?(y<0?-.12:-.25):(y<0?3.12:3.25),ty=y<0?-.22:y+.03;
+    return `<g class="ph" data-act="${act}" data-v="${st}" role="button" aria-pressed="${on}" aria-label="${esc(POSTL[k])}"><circle cx="${x}" cy="${y}" r=".15"/><text x="${tx}" y="${ty}">${sh}</text></g>`}).join('');
+  return goal3D(cells,{cls:'pick post',role:'group',label:'Endroit touché sur les montants, '+(view==='gk'?'vue du gardien':'vue du tireur'),over:hits});
 }
 // Point touché sur le terrain incliné en 3D : on défait la perspective (rotation autour du centre du sol)
 function c3dPoint(ev,svg){
@@ -1786,7 +1808,7 @@ function vGkIn(){
     <div class="gki-tally"><b>${pct(opp&&u.gk?msv:sv,opp&&u.gk?mine.length:on.length)}</b><span>${opp?(u.gk?'arrêts de '+esc(pLab(u.gk,true)):'arrêts'):'arrêts du GB adverse'}<br>${HALFL[u.half]} · ${opp&&u.gk?msv:sv}/${opp&&u.gk?mine.length:on.length} cadrés</span></div>
     ${shooterPick}
   </section>
-  <section class="card arena gki-court"><div class="card-head"><h2><span class="step ${s1?'done':''}">${s1?'✓':'1'}</span>D’où part le tir ?</h2><button class="chip" data-act="gkSeven" aria-pressed="${u.gkSeven}">Jet de 7 m</button></div>
+  <section class="card arena gki-court"><div class="card-head"><h2><span class="step ${s1?'done':''}">${s1?'✓':'1'}</span>D’où part le tir ?</h2><div class="row">${u.gkSeven?Object.entries(GKPOS).map(([k,l])=>`<button class="chip" data-act="gkPos" data-v="${k}" aria-pressed="${u.gkPos===k}">${k==='ligne'?'Sur sa ligne':'Haut'}</button>`).join(''):''}<button class="chip" data-act="gkSeven" aria-pressed="${u.gkSeven}">Jet de 7 m</button></div></div>
     <div class="c3d ${u.gkSeven?'off':''}" style="perspective:${C3D.p}px"><div class="c3d-floor" style="transform:rotateX(${C3D.a}deg)">${courtSVG({act:'gcourt',id:'gkcourt',extra:labels+mk,label:'Endroit du tir sur le terrain'})}</div></div>
   </section>
   <section class="card arena gki-goal"><div class="card-head"><h2><span class="step ${s2?'done':''}">${s2?'✓':'2'}</span>Où dans la cage ?</h2>
@@ -1864,7 +1886,7 @@ function vTactic(){
   </div>`;
 }
 
-const ZPOS={ALG:[1.45,1.65],ALD:[18.55,1.65],E12:[1.75,5.15],E56:[18.25,5.15],PVT:[10,2.3],TRAV:[10,5.75],PRES:[10,8.2],LOIN:[10,11.75],'7M':[17.6,12.7]};
+const ZPOS={ALG:[1.45,1.65],ALD:[18.55,1.65],PVT:[10,2.3],TRAV:[10,5.75],PRES:[10,8.2],LOIN:[10,11.75],'7M':[17.6,12.7]};
 /* ---------- Espaces entre défenseurs : 0-1 … 6-0, de gauche à droite vu du tireur ---------- */
 const ESP=['0-1','1-2','2-3','3-4','4-5','5-6','6-0'];
 // Repères visuels : angles (degrés, depuis le centre du but) des 6 défenseurs d'une 0-6
@@ -2140,7 +2162,7 @@ function fdmMerge(old,sheet){
       const a=A[i],b=B[j],e=Object.assign({},a,{clock:b.clock,half:b.half,fdm:b.fid});delete e.clockEst;delete e.chk;
       const res=b.res==='goal'?'goal':b.res==='saved'?'saved':(['post','blocked','miss'].includes(a.res)?a.res:'miss');
       if((res==='goal')!==(a.res==='goal')||(res==='saved')!==(a.res==='saved'))R.resFix++;
-      e.res=res;if(!isOn(e))e.cage=null;
+      e.res=res;if(res==='miss'&&a.blk)e.res='blocked';if(e.res!=='saved')delete e.blk;if(!isOn(e))e.cage=null;if(e.res!=='post')delete e.post;
       if(b.p&&a.p!==b.p){if(a.p)R.whoFix++;e.p=b.p}
       if(is7(b)&&!is7(a)){Object.assign(e,{zone:'7M',x:10,y:7,phase:'seven',esp:null});R.s7Fix++}
       else if(!is7(b)&&is7(a)){Object.assign(e,{zone:null,x:null,y:null,phase:null});R.s7Fix++}
@@ -2279,7 +2301,7 @@ function rdfRows(m,L){
 }
 /* ---------- Tendances du match (collectives, sans conseil ni stat individuelle) ---------- */
 const clockMin=e=>{const c=String(e&&e.clock||'').split(':');return c.length===2&&c[0]!==''?(+c[0])+(+c[1])/60:null};
-const ZGRP=[['7M',['7M'],'sur jet de 7 m'],['AIL',['ALG','ALD'],'des ailes'],['ESP',['E12','E56'],'des postes 1/2 et 5/6'],['CEN',['PVT','TRAV'],'au pivot et à la traverse'],['LOIN',['PRES','LOIN'],'de loin (au près, loin)']];
+const ZGRP=[['7M',['7M'],'sur jet de 7 m'],['AIL',['ALG','ALD'],'des ailes'],['CEN',['PVT','TRAV'],'au pivot et à la traverse'],['LOIN',['PRES','LOIN'],'de loin (au près, loin)']];
 const HAUT={HG:'haut',HD:'haut',AUD:'haut',LOB:'haut',MG:'mid',MD:'mid',MIL:'mid',CONT:'mid',BG:'bas',BD:'bas',SOUS:'bas',ROUC:'bas'};
 const HAUTL={haut:'en haut',mid:'à mi-hauteur',bas:'en bas'};
 const clk=c=>String(c||'').replace(/^0(\d)/,'$1');
@@ -2326,6 +2348,8 @@ function trends(m,L0){
    if(v.length>=4&&gU.length>=8){const t3=v.slice(0,3).reduce((a,b)=>a+b,0);att.push(`${v.length} joueurs ont marqué ; les trois plus réalisateurs totalisent ${t3} buts sur ${gU.length} (${pct(t3,gU.length)}).`)}}
   {const c=gU.filter(e=>HAUT[cz(e)]);if(c.length>=5){const k=countBy(c,e=>HAUT[cz(e)]),top=Object.entries(k).sort((a,b)=>b[1]-a[1])[0];if(top[1]/c.length>=.45)att.push(`Nos buts sont surtout marqués ${HAUTL[top[0]]} : ${top[1]} sur ${c.length} avec la zone du but notée.`)}}
   {const ds=DEFS.map(d=>{const a=us.filter(e=>e.def===d);return{d,t:a.length,g:goals(a)}}).filter(x=>x.t>=4);if(ds.length>=2)att.push('Réussite selon la défense adverse : '+ds.map(x=>`${x.d} ${pct(x.g,x.t)} (${x.t} tirs)`).join(' ; ')+'.')}
+  {const ps=us.filter(e=>e.res==='post');if(ps.length>=2){const k=Object.entries(countBy(ps.filter(e=>POSTL[e.post]),e=>e.post)).sort((a,b)=>b[1]-a[1]);att.push(`${plural(ps.length,'tir')} sur les montants${k.length?' ('+k.map(([p,n])=>`${POSTL[p].toLowerCase()} ${n}`).join(', ')+')':''}.`)}}
+  {const bs=us.filter(e=>BRAS[e.bras]);if(bs.length>=5)att.push('Selon le côté du tir : '+Object.entries(BRAS).map(([k,l])=>{const a=bs.filter(e=>e.bras===k);return `${l.toLowerCase()} ${goals(a)}/${a.length}`}).join(' ; ')+'.')}
   {const l1=cnt(L.filter(e=>e.half===1),'us','loss'),l2=cnt(L.filter(e=>e.half===2),'us','loss');if(l1+l2>=4)att.push(`Pertes de balle : ${l1} en 1re mi-temps, ${l2} en 2e.`)}
   // ----- défense et gardiens -----
   {const o=origin(gO,opg.filter(e=>e.zone));if(o)def.push(`Buts adverses : ${o.replace(/de réussite/g,'de réussite adverse')}.`)}
@@ -2338,6 +2362,8 @@ function trends(m,L0){
   {const c=gO.filter(e=>HAUT[cz(e)]);if(c.length>=5){const k=countBy(c,e=>HAUT[cz(e)]);def.push(`Buts encaissés dans le but : ${['bas','mid','haut'].filter(h=>k[h]).map(h=>`${k[h]} ${HAUTL[h]}`).join(', ')} (${c.length} avec la zone notée).`)}}
   {const on=opg.filter(isOn),p1=on.filter(e=>poteau(e)==='p1'),p2=on.filter(e=>poteau(e)==='p2');
    if(p1.length+p2.length>=3)def.push(`Tirs cadrés adverses au 1er poteau : ${goals(p1)} buts sur ${p1.length} ; au 2nd poteau : ${goals(p2)} sur ${p2.length}.`)}
+  {const bs=opg.filter(isOn).filter(e=>BRAS[e.bras]);if(bs.length>=5)def.push('Arrêts selon le côté du tir adverse : '+Object.entries(BRAS).map(([k,l])=>{const a=bs.filter(e=>e.bras===k),s=a.filter(e=>e.res==='saved').length;return `${l.toLowerCase()} ${pct(s,a.length)} (${s}/${a.length})`}).join(' ; ')+'.')}
+  {const s7=opg.filter(isOn).filter(e=>(e.phase==='seven'||e.zone==='7M')&&GKPOS[e.gkPos]);if(s7.length>=2)def.push('Jets de 7 m adverses : '+Object.entries(GKPOS).map(([k,l])=>{const a=s7.filter(e=>e.gkPos===k),s=a.filter(e=>e.res==='saved').length;return a.length?`${l.toLowerCase()} ${s} arrêt${s>1?'s':''} sur ${a.length}`:''}).filter(Boolean).join(' ; ')+'.')}
   {const e2=gO.map(espOf).filter(Boolean);if(e2.length>=4){const top=Object.entries(countBy(e2,x=>x)).sort((a,b)=>b[1]-a[1])[0];if(top[1]>=2)def.push(`Espace le plus touché par l’adversaire : ${top[0]} (${top[1]} buts sur ${e2.length} avec l’espace connu).`)}}
   // ----- discipline et temps morts -----
   const ex=t=>L0.filter(e=>e.team===t&&(e.type==='excl'||e.type==='dis')),tto=t=>L0.filter(e=>e.team===t&&e.type==='tto');
@@ -2361,7 +2387,9 @@ function gkRel(shots){
   const row=(l,a,b)=>{const s2=a.filter(e=>e.res==='saved').length;return[l,a.length,b?{b:s2}:`<strong>${s2}</strong>`,a.length-s2,pct(s2,a.length)]};
   const zr=b=>ZONES.map(z=>{const a=on.filter(e=>e.zone===z[0]);return a.length?row(z[1],a,b):null}).filter(Boolean);
   const pr=b=>[['p1','1er poteau'],['p2','2nd poteau']].map(([k,l])=>row(l,on.filter(e=>poteau(e)===k),b));
-  return{on,sv,zr,pr,noZ:on.filter(e=>!e.zone).length,noP:on.filter(e=>!poteau(e)).length};
+  const br=b=>Object.entries(BRAS).map(([k,l])=>row(l,on.filter(e=>e.bras===k),b)).filter(r=>r[1]);
+  const kr=b=>{const s7=on.filter(e=>e.phase==='seven'||e.zone==='7M');return Object.entries(GKPOS).map(([k,l])=>row(l,s7.filter(e=>e.gkPos===k),b)).filter(r=>r[1])};
+  return{on,sv,zr,pr,br,kr,noZ:on.filter(e=>!e.zone).length,noP:on.filter(e=>!poteau(e)).length};
 }
 function gkIds(m,L){const ids=gks().map(p=>p.id);gkEv(L).forEach(e=>{if(e.team==='opp'&&isOn(e)&&e.gk&&!ids.includes(e.gk)&&pById(e.gk))ids.push(e.gk)});return ids.filter(id=>gkStat(L,'us',id).t)}
 function gkCard(title,sub,shots,side,view){
@@ -2369,7 +2397,9 @@ function gkCard(title,sub,shots,side,view){
   return `<div class="card gkrel"><div class="card-head"><h2>${esc(title)}</h2><span class="hint">${sub}</span></div>
     <div class="gkrel-grid"><div>${goalSVG(cageStats(r.on),side,view)}<p class="hint">${view==='gk'?'Vue du gardien.':'Vue du tireur.'} Chaque case : tirs cadrés, arrêts, buts.</p></div>
     <div><h3>Tirs subis par zone de tir</h3>${tbl(['Zone de tir',...H],r.zr())}${r.noZ?`<p class="hint">${plural(r.noZ,'tir')} cadré${r.noZ>1?'s':''} sans endroit noté.</p>`:''}
-    <h3>Premier ou second poteau</h3>${tbl(['Poteau',...H],r.pr())}<p class="hint">Calculé à partir de l’endroit du tir et de la zone du but. ${r.noP?`${plural(r.noP,'tir')} cadré${r.noP>1?'s':''} non classé${r.noP>1?'s':''} (tir de face, 7 m, milieu du but ou endroit non noté).`:''}</p></div></div></div>`;
+    <h3>Premier ou second poteau</h3>${tbl(['Poteau',...H],r.pr())}<p class="hint">Calculé à partir de l’endroit du tir et de la zone du but. ${r.noP?`${plural(r.noP,'tir')} cadré${r.noP>1?'s':''} non classé${r.noP>1?'s':''} (tir de face, 7 m, milieu du but ou endroit non noté).`:''}</p>
+    ${r.br().length?`<h3>Côté du tir</h3>${tbl(['Côté',...H],r.br())}`:''}
+    ${r.kr().length?`<h3>Jets de 7 m</h3>${tbl(['Position du gardien',...H],r.kr())}`:''}</div></div></div>`;
 }
 function vReport(){
   const m=S.m,u=S.ui,L0=evs(m,u.repPer),L=stEv(L0),LG=gkEv(L0),F=pFirst;
@@ -2500,7 +2530,7 @@ function playerSeason(pid,ms){
   });
   return R;
 }
-const STYPES=[['nine','Tirs au près et de loin'],['wing','Tirs d’aile'],['six','Pivot, traverse, 1/2 et 5/6'],['fast','Jeu rapide'],['seven','Jets de 7 m']];
+const STYPES=[['nine','Tirs au près et de loin'],['wing','Tirs d’aile'],['six','Pivot et traverse'],['fast','Jeu rapide'],['seven','Jets de 7 m']];
 const STL=Object.fromEntries(STYPES);
 function stype(e){if(e.phase==='seven'||e.zone==='7M')return 'seven';if(e.phase==='ca'||e.phase==='second'||e.phase==='quick')return 'fast';if(!e.zone)return null;if(e.zone==='ALG'||e.zone==='ALD')return 'wing';if(e.zone==='PRES'||e.zone==='LOIN')return 'nine';return 'six'}
 function teamBanner(){return TEAM.example?`<div class="banner"><span>Effectif d’exemple pour découvrir l’outil : les fiches ne sont pas modifiables et rien n’est enregistré.</span><div class="row"><button class="btn" data-act="tgo" data-v="backup">Importer une sauvegarde</button><button class="btn primary" data-act="teamReal">${SEED.length?`Créer mon effectif (${SEED.length} joueurs)`:'Créer mon effectif'}</button></div></div>`:''}
@@ -2867,9 +2897,9 @@ function buildMatchPdf(JS,m){
     doc.rect(x,yy,w,h,'S');
     const g=P(8.5,-.9);fill(PCOL.deep);doc.rect(g[0],g[1],3*s,.9*s,'FD');
     const a7=P(9.5,7),b7=P(10.5,7);doc.line(a7[0],a7[1],b7[0],b7[1]);
-    {const rd=a=>a*Math.PI/180,{t1,t2,r0,r1}=ZG,off=(r,a)=>[...arc(8.5,r,Math.PI-rd(a),Math.PI/2,14),...arc(11.5,r,Math.PI/2,rd(a),14)];
-     doc.setLineWidth(.18);poly(off(r0,0),'S',false);poly(off(r1,t2),'S',false);
-     [t1,t2].forEach(a=>[0,1].forEach(rt=>{const c=Math.cos(rd(a)),sn=Math.sin(rd(a)),x1=8.5-r0*c,x2=0,p1=P(rt?20-x1:x1,r0*sn),p2=P(rt?20:x2,8.5*Math.tan(rd(a)));doc.line(p1[0],p1[1],p2[0],p2[1])}));
+    {const rd=a=>a*Math.PI/180,{t1,r0,r1}=ZG,off=(r,a)=>[...arc(8.5,r,Math.PI-rd(a),Math.PI/2,14),...arc(11.5,r,Math.PI/2,rd(a),14)];
+     doc.setLineWidth(.18);poly(off(r0,0),'S',false);poly(off(r1,t1),'S',false);
+     [t1].forEach(a=>[0,1].forEach(rt=>{const c=Math.cos(rd(a)),sn=Math.sin(rd(a)),x1=8.5-r0*c,x2=0,p1=P(rt?20-x1:x1,r0*sn),p2=P(rt?20:x2,8.5*Math.tan(rd(a)));doc.line(p1[0],p1[1],p2[0],p2[1])}));
      F('bold',5.2,PCOL.white);ZONES.filter(z=>z[0]!=='7M'&&!(marks||[]).some(mk=>mk.k===z[0])).forEach(z=>{const q=P(ZPOS[z[0]][0],ZPOS[z[0]][1]);T(ZS[z[0]],q[0],q[1]+.8,{align:'center'})});doc.setLineWidth(.35)}
     (marks||[]).forEach(mk=>{const [cx,cy]=P(mk.x,mk.y);fill(mk.col);stroke(PCOL.white);doc.setLineWidth(.3);doc.circle(cx,cy,mk.r*s,'FD');F('bold',7,PCOL.white);T(mk.t1,cx,cy+.3,{align:'center'});F('normal',5.6,PCOL.white);T(mk.t2,cx,cy+2.7,{align:'center'})});
     return h+1.4*s;
@@ -2936,13 +2966,15 @@ function buildMatchPdf(JS,m){
   F('normal',8.5,PCOL.ink);need(8);T(`Pertes de balle provoquées chez l’adversaire : ${cnt(L,'opp','loss')}`,M,y+2);y+=8;
   // ----- gardiens -----
   function gkBlock(name,sub,shots,side,view){
-    const r=gkRel(shots),zr=r.zr(true),pr=r.pr(true);
+    const r=gkRel(shots),zr=r.zr(true),pr=r.pr(true),br=r.br(true),kr=r.kr(true);
     const gw=66,gh=gw*2/3+5,rx=M+gw+10,rw=CW-gw-10,cols=[rw-64,16,16,16,16],H=['Cadrés','Arrêts','Buts','% arr.'];
-    need(Math.max(gh+18,14+tableH(zr.length)+9+tableH(2)+6));
+    need(Math.max(gh+18,14+tableH(zr.length)+9+tableH(2)+6+(br.length?9+tableH(br.length):0)+(kr.length?9+tableH(kr.length):0)));
     const y0=y;F('bolditalic',10,PCOL.navy);T(name,M,y0+3.5);F('normal',8,PCOL.muted);T(`${pct(r.sv,r.on.length)} d’arrêts · ${r.sv} arrêt${r.sv>1?'s':''} sur ${r.on.length} tirs cadrés${sub?' · '+sub:''}`,M,y0+8);
     goal(M+2,y0+14,gw,cageStats(shots),side,view);
     label('Tirs subis par zone de tir',rx,y0+13);let yy=y0+15;yy+=table(rx,yy,cols,['Zone de tir',...H],zr)+5;
     label('Premier ou second poteau',rx,yy+2);yy+=4;yy+=table(rx,yy,cols,['Poteau',...H],pr);
+    if(br.length){yy+=5;label('Côté du tir',rx,yy+2);yy+=4;yy+=table(rx,yy,cols,['Côté',...H],br)}
+    if(kr.length){yy+=5;label('Jets de 7 m',rx,yy+2);yy+=4;yy+=table(rx,yy,cols,['Gardien',...H],kr)}
     y=Math.max(y0+14+gh,yy)+7;
   }
   section('Nos gardiens',`${pct(gU.s,gU.t)} d’arrêts · ${gU.s}/${gU.t} tirs cadrés`,62);
@@ -3355,7 +3387,11 @@ document.addEventListener('click',e=>{
     case 'team':u.team=v;u.p=null;u.by=null;renderView();break;
     case 'autoSwap':u.autoSwap=!u.autoSwap;saveUI();renderView();break;
     case 'autoPoss':u.autoPoss=!u.autoPoss;saveUI();renderView();break;
-    case 'pickAct':u.act=u.act===v?null:v;if(u.act==='loss'){u.cage=null;u.esp=null;u.xy=null;u.zone=null;if(u.phase==='seven')u.phase='placed'}else if(u.act&&!['goal','saved'].includes(u.act))u.cage=null;renderView();break;
+    case 'pickAct':
+      if(v==='blocked'&&u.act==='saved'){u.blk=!u.blk;renderView();break} // contré puis arrêté
+      if(v==='saved'&&u.act==='blocked'){u.act='saved';u.blk=true;renderView();break}
+      if(v==='saved'&&u.act==='saved'&&u.blk){u.act='blocked';u.blk=false;renderView();break}
+      u.blk=false;u.act=u.act===v?null:v;if(u.act!=='post')u.post=null;if(!u.act||!avLoc(u.act))u.bras=null;if(u.act==='loss'){u.cage=null;u.esp=null;u.xy=null;u.zone=null;if(u.phase==='seven')u.phase='placed'}else if(u.act&&!['goal','saved'].includes(u.act))u.cage=null;renderView();break;
     case 'avSave':avSave();break;
     case 'pdfOf':if(el.dataset.id!==S.m.id)openMatch(el.dataset.id);exportPdf();break;
     case 'avEdit':avEdit(id);break;
@@ -3371,13 +3407,16 @@ document.addEventListener('click',e=>{
     case 'gcourt':gkTap(e,el.closest('svg'));break;
     case 'gkTeam':u.gkTeam=v;u.gkCage=null;saveUI();renderView();break;
     case 'gkCage':u.gkCage=u.gkCage===v?null:v;renderView();break;
-    case 'gkSeven':u.gkSeven=!u.gkSeven;if(u.gkSeven){u.gkXy=null;u.gkZone=null}renderView();break;
+    case 'gkSeven':u.gkSeven=!u.gkSeven;if(u.gkSeven){u.gkXy=null;u.gkZone=null}else u.gkPos=null;renderView();break;
     case 'gkView':u.gkView=v;saveUI();renderView();break;
     case 'gkRes':commitGk(v);break;
-    case 'gkClear':Object.assign(u,{gkP:null,gkXy:null,gkZone:null,gkCage:null,gkSeven:false});renderView();break;
+    case 'gkClear':Object.assign(u,{gkP:null,gkXy:null,gkZone:null,gkCage:null,gkSeven:false,gkPos:null});renderView();break;
     case 'clearSel':Object.assign(u,{by:null,act:null,esp:null,p:null,zone:null,xy:null,cage:null,phase:'placed'});renderView();break;
     case 'cage':u.cage=u.cage===v?null:v;renderView();break;
-    case 'phase':u.phase=u.phase===v&&v!=='placed'?'placed':v;if(u.phase==='seven'){u.xy=null;u.zone=null;u.esp=null;if(u.act==='loss')u.act=null}renderView();break;
+    case 'post':u.post=u.post===v?null:v;renderView();break;
+    case 'bras':u.bras=u.bras===v?null:v;renderView();break;
+    case 'gkPos':u.gkPos=u.gkPos===v?null:v;renderView();break;
+    case 'phase':u.phase=u.phase===v&&v!=='placed'?'placed':v;if(u.phase!=='seven')u.gkPos=null;if(u.phase==='seven'){u.xy=null;u.zone=null;u.esp=null;if(u.act==='loss')u.act=null}renderView();break;
     case 'esp':if(u.phase!=='seven'){u.esp=u.esp===v?null:v;renderView()}break;
     case 'delEv':removeEv(id,true);break;
     case 'undo':{const reg=m.events.filter(x=>S.view==='gkin'?isGkEv(x):!isGkEv(x)),last=reg[reg.length-1];if(last)removeEv(last.id,true);break}
